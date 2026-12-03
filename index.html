@@ -119,6 +119,19 @@
         </div>
       </div>
 
+      <!-- Workspace Page Switcher (Tracker <-> Meal Studio) -->
+      <nav aria-label="Workspace Switcher"
+        class="flex items-center gap-1 bg-[#131822] border border-[#1e2636] rounded-xl p-1 order-3 min-[900px]:order-2">
+        <a href="index.html" aria-current="page"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 transition">
+          📊 Tracker
+        </a>
+        <a href="planner.html"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800/70 transition">
+          🍽️ Meal Studio
+        </a>
+      </nav>
+
       <!-- Center: Date Navigation Pill -->
       <div class="flex items-center justify-between gap-1.5 bg-[#131822] border border-[#1e2636] rounded-xl px-2 py-1 order-3 min-[900px]:order-2 w-full min-[900px]:w-auto">
         <button type="button" id="btn-date-prev" title="Previous Day"
