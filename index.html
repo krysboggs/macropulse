@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
@@ -701,7 +701,7 @@
       <!-- TAB A: Gemini API Key + Tester, Airtable Config & Cross-Device Link -->
       <div id="settings-panel-keys" class="space-y-3">
         <!-- 1. GEMINI API KEY + MODEL FALLBACK TESTER -->
-        <div class="rounded-xl bg-surface-850 border border-sky-500/35 p-3 space-y-2">
+        <div class="rounded-xl bg-surface-850 border border-sky-500/35 p-3 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-sky-400">✨ Google AI Studio Gemini Key</span>
             <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"
@@ -709,6 +709,24 @@
               Get Free Key ↗
             </a>
           </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">Gemini API Key (Auto-discovers live models enabled on your key)</label>
+            <div class="flex gap-1.5">
+              <input id="cfg-gemini-key" type="password" placeholder="AIzaSy..."
+                class="flex-1 px-2.5 py-2 rounded-lg bg-surface-900 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-sky-500" />
+              <button type="button" id="btn-test-gemini" onclick="testGeminiKey()"
+                class="px-3 py-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold text-[11px] whitespace-nowrap transition">
+                Test Gemini Key
+              </button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">Model ID Override (Optional — leave blank for auto-discovery)</label>
+            <input id="cfg-gemini-model-override" type="text" placeholder="Auto-discover (e.g. gemini-3.8-flash)"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-surface-900 border border-zinc-700 font-mono text-[11px] text-zinc-200 outline-none focus:border-sky-500" />
+          </div>
+          <div id="gemini-test-result" class="hidden rounded-lg px-2.5 py-2 text-[11px] font-mono leading-relaxed"></div>
+        </div>
           <div>
             <label class="block text-[10px] text-zinc-400 mb-1">Gemini API Key (Auto-fallback: 3.8-flash → 3.6-flash → 3.5-flash-lite → 2.5 → 2.0)</label>
             <div class="flex gap-1.5">
@@ -872,18 +890,18 @@
     const NUTRITION_TABLE_ID = 'tbltKbnFbYO1pkbI0';
     const MEAL_PLANNER_TABLE_ID = 'tblloeN2TQ2f1AwsG';
 
-    // Automatic Gemini model fallback order to eliminate HTTP 404/503 errors
-    const GEMINI_MODEL_CANDIDATES = [
+    // Priority ranking for dynamically discovered generateContent models
+    const GEMINI_PREFERRED_ORDER = [
+      'gemini-4-hydrogen',
       'gemini-3.8-flash',
       'gemini-3.6-flash',
       'gemini-3.5-flash-lite',
+      'gemini-2.5-flash-lite',
       'gemini-2.5-flash',
       'gemini-2.0-flash'
     ];
 
-    const DEFAULT_STAPLES = [
-      { id: 'st-1', emoji: '☕', name: 'Protein Coffee', calories: 140, protein: 30, carbs: 3, fat: 1, fiber: 0 },
-      { id: 'st-2', emoji: '🍿', name: 'Air-Popped Popcorn (3 cups)', calories: 95, protein: 3, carbs: 19, fat: 1, fiber: 4 },
+    let discoveredGeminiModelsCache = { key: '', models: [] };
       { id: 'st-3', emoji: '🥣', name: 'Fat-Free Greek Yogurt (1 cup)', calories: 130, protein: 23, carbs: 9, fat: 0, fiber: 0 },
       { id: 'st-4', emoji: '🧀', name: 'Fat-Free Cottage Cheese (1/2 cup)', calories: 80, protein: 13, carbs: 6, fat: 0, fiber: 0 },
       { id: 'st-5', emoji: '🥚', name: '2 Large Eggs', calories: 140, protein: 12, carbs: 1, fat: 10, fiber: 0 },
@@ -938,7 +956,8 @@
           if (!parsed.config.airtableBaseId) parsed.config.airtableBaseId = DEFAULT_BASE_ID;
           if (!parsed.config.airtableTableId) parsed.config.airtableTableId = NUTRITION_TABLE_ID;
           if (!parsed.config.mealPlannerTableId) parsed.config.mealPlannerTableId = MEAL_PLANNER_TABLE_ID;
-          if (!parsed.config.geminiModel) parsed.config.geminiModel = GEMINI_MODEL_CANDIDATES[0];
+          if (!parsed.config.geminiModel) parsed.config.geminiModel = '';
+          if (typeof parsed.config.geminiModelOverride !== 'string') parsed.config.geminiModelOverride = '';
           if (typeof parsed.config.autoLogDinner !== 'boolean') parsed.config.autoLogDinner = false;
           if (!parsed.autoLoggedDinnerDates) parsed.autoLoggedDinnerDates = {};
           return parsed;
@@ -971,7 +990,8 @@
           mealPlannerTableId: MEAL_PLANNER_TABLE_ID,
           airtablePat: '',
           geminiApiKey: '',
-          geminiModel: GEMINI_MODEL_CANDIDATES[0],
+          geminiModel: '',
+          geminiModelOverride: '',
           autoLogDinner: false
         },
         autoLoggedDinnerDates: {},
@@ -1015,10 +1035,138 @@
     }
 
     /*************************************************************************
-     * CLIENT-SIDE IMAGE COMPRESSION, CAMERA SNAP & CLIPBOARD PASTE
+     * DYNAMIC GEMINI MODEL DISCOVERY & SELF-HEALING GENERATECONTENT LOOP
      *************************************************************************/
-    function triggerCameraInput() {
-      document.getElementById('input-camera-capture')?.click();
+    function normalizeModelId(rawName) {
+      return String(rawName || '').replace(/^models\//i, '').trim();
+    }
+
+    function isChatCapableGeminiModel(modelObj) {
+      const id = normalizeModelId(modelObj?.name).toLowerCase();
+      const methods = Array.isArray(modelObj?.supportedGenerationMethods)
+        ? modelObj.supportedGenerationMethods
+        : [];
+      if (!methods.includes('generateContent')) return false;
+      if (!id.includes('gemini')) return false;
+      // Exclude embedding, TTS, audio-only, image-generation-only, or robotics models
+      const excluded = ['embedding', 'tts', 'imagen', 'veo', 'aqa', 'bisect', 'robotics', 'computer-use', 'deep-research'];
+      if (excluded.some(tag => id.includes(tag))) return false;
+      return true;
+    }
+
+    function rankDiscoveredModels(modelIds) {
+      const unique = [...new Set(modelIds.map(normalizeModelId).filter(Boolean))];
+      return unique.sort((a, b) => {
+        const idxA = GEMINI_PREFERRED_ORDER.findIndex(p => a === p || a.startsWith(p));
+        const idxB = GEMINI_PREFERRED_ORDER.findIndex(p => b === p || b.startsWith(p));
+        const rankA = idxA === -1 ? 999 : idxA;
+        const rankB = idxB === -1 ? 999 : idxB;
+        if (rankA !== rankB) return rankA - rankB;
+        // Prefer flash/lite variants over heavy/experimental variants when unranked
+        const aFlash = /flash|hydrogen/i.test(a) ? 0 : 1;
+        const bFlash = /flash|hydrogen/i.test(b) ? 0 : 1;
+        if (aFlash !== bFlash) return aFlash - bFlash;
+        return a.localeCompare(b);
+      });
+    }
+
+    async function discoverAvailableGeminiModels(apiKey, forceRefresh = false) {
+      if (!forceRefresh && discoveredGeminiModelsCache.key === apiKey && discoveredGeminiModelsCache.models.length > 0) {
+        return discoveredGeminiModelsCache.models;
+      }
+
+      const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(listUrl, {
+        method: 'GET',
+        headers: { 'x-goog-api-key': apiKey }
+      });
+
+      if (!res.ok) {
+        let errDetail = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.error?.message) errDetail = `HTTP ${res.status}: ${errJson.error.message}`;
+        } catch (_) {}
+        throw new Error(`Model discovery failed (${errDetail})`);
+      }
+
+      const data = await res.json();
+      const rawModels = Array.isArray(data?.models) ? data.models : [];
+      const capableIds = rawModels
+        .filter(isChatCapableGeminiModel)
+        .map(m => normalizeModelId(m.name));
+
+      const ranked = rankDiscoveredModels(capableIds);
+      if (ranked.length === 0) {
+        throw new Error('No generateContent-capable Gemini models found on this API key.');
+      }
+
+      discoveredGeminiModelsCache = { key: apiKey, models: ranked };
+      return ranked;
+    }
+
+    async function callGeminiWithFallback(apiKey, payload, forceRefreshDiscovery = false) {
+      const discovered = await discoverAvailableGeminiModels(apiKey, forceRefreshDiscovery);
+      const override = normalizeModelId(state.config.geminiModelOverride);
+      const savedActive = normalizeModelId(state.config.geminiModel);
+
+      const candidateQueue = [];
+      if (override) candidateQueue.push(override);
+      if (savedActive && discovered.includes(savedActive) && !candidateQueue.includes(savedActive)) {
+        candidateQueue.push(savedActive);
+      }
+      discovered.forEach(m => {
+        if (!candidateQueue.includes(m)) candidateQueue.push(m);
+      });
+
+      let lastError = null;
+
+      for (const model of candidateQueue) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            if (state.config.geminiModel !== model) {
+              state.config.geminiModel = model;
+              saveState();
+            }
+            return { data, modelUsed: model, discoveredModels: discovered };
+          }
+
+          let errMsg = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) errMsg = `HTTP ${res.status}: ${errJson.error.message}`;
+          } catch (_) {}
+
+          lastError = new Error(`[${model}] ${errMsg}`);
+
+          // Try next discovered model on 404 (Not Found), 400 (Unsupported feature on specific preview model), or 503 (Overloaded)
+          if (res.status === 404 || res.status === 400 || res.status === 503) {
+            console.warn(`Model ${model} returned ${res.status}, trying next discovered model...`);
+            continue;
+          }
+
+          throw lastError;
+        } catch (err) {
+          lastError = err;
+          if (/HTTP (404|400|503)/.test(String(err.message))) {
+            continue;
+          }
+          throw err;
+        }
+      }
+
+      throw lastError || new Error(`All discovered models failed (${candidateQueue.join(', ')})`);
     }
 
     function triggerGalleryInput() {
@@ -1234,9 +1382,11 @@
 
     async function testGeminiKey() {
       const keyInput = document.getElementById('cfg-gemini-key');
+      const overrideInput = document.getElementById('cfg-gemini-model-override');
       const resultEl = document.getElementById('gemini-test-result');
       const btnEl = document.getElementById('btn-test-gemini');
       const apiKey = (keyInput?.value || '').trim();
+      const overrideVal = normalizeModelId(overrideInput?.value || '');
 
       if (!apiKey) {
         resultEl.className = 'rounded-lg px-2.5 py-2 text-[11px] font-mono bg-rose-500/15 border border-rose-500/35 text-rose-200';
@@ -1248,23 +1398,26 @@
       btnEl.textContent = 'Testing...';
       btnEl.disabled = true;
       resultEl.className = 'rounded-lg px-2.5 py-2 text-[11px] font-mono bg-zinc-800 border border-zinc-700 text-zinc-300';
-      resultEl.textContent = 'Testing fallback chain (3.8 → 3.6 → 3.5-lite → 2.5 → 2.0)...';
+      resultEl.textContent = 'Querying v1beta/models to discover enabled models on your key...';
       resultEl.classList.remove('hidden');
+
+      state.config.geminiModelOverride = overrideVal;
 
       try {
         const testPayload = {
           contents: [{ parts: [{ text: 'Return JSON {"status":"ok"}' }] }],
           generationConfig: { responseMimeType: 'application/json' }
         };
-        const { modelUsed } = await callGeminiWithFallback(apiKey, testPayload);
+        const { modelUsed, discoveredModels } = await callGeminiWithFallback(apiKey, testPayload, true);
         state.config.geminiApiKey = apiKey;
         state.config.geminiModel = modelUsed;
         saveState();
         hideGlobalError();
         renderAll();
 
-        resultEl.className = 'rounded-lg px-2.5 py-2 text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/35 text-emerald-200';
-        resultEl.textContent = `✅ 200 OK — Connected via ${modelUsed} (saved!)`;
+        const previewList = discoveredModels.slice(0, 6).join(', ') + (discoveredModels.length > 6 ? ` (+${discoveredModels.length - 6} more)` : '');
+        resultEl.className = 'rounded-lg px-2.5 py-2 text-[11px] font-mono bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 break-words';
+        resultEl.innerHTML = `✅ <strong>200 OK</strong> — Active model: <strong>${escapeHtml(modelUsed)}</strong><br/><span class="text-[10px] text-emerald-300/80">Available on key (${discoveredModels.length}): ${escapeHtml(previewList)}</span>`;
       } catch (err) {
         resultEl.className = 'rounded-lg px-2.5 py-2 text-[11px] font-mono bg-rose-500/15 border border-rose-500/35 text-rose-200 break-words';
         resultEl.textContent = `❌ Failed: ${err.message}`;
@@ -1285,14 +1438,16 @@
         { keys: ['kirkland chicken', 'chicken chunks'], name: 'Kirkland Chicken Breast Chunks (3 oz)', calories: 140, protein: 16, carbs: 8, fat: 4.5, fiber: 0 },
         { keys: ['chicken'], name: 'Chicken Breast (4 oz)', calories: 185, protein: 35, carbs: 0, fat: 4, fiber: 0 },
         { keys: ['sourdough', 'toast'], name: 'Sourdough Toast (1 slice)', calories: 120, protein: 4, carbs: 24, fat: 0.5, fiber: 1.5 },
-        { keys: ['ketchup'], name: 'Ketchup (1 tbsp)', calories: 19, protein: 0.2, carbs: 5, fat: 0, fiber: 0 },
+        { keys: ['ketchup'], name: 'Ketchup (1 tbsp)', calories: 19, protein: 0, carbs: 5, fat: 0, fiber: 0 },
         { keys: ['mustard'], name: 'Yellow Mustard (1 tbsp)', calories: 9, protein: 0.6, carbs: 0.8, fat: 0.5, fiber: 0.6 },
         { keys: ['hot sauce', 'sriracha'], name: 'Hot Sauce (1 tbsp)', calories: 5, protein: 0, carbs: 1, fat: 0, fiber: 0 },
         { keys: ['salsa'], name: 'Salsa (2 tbsp)', calories: 10, protein: 0.5, carbs: 2, fat: 0, fiber: 0.5 },
         { keys: ['mayo', 'mayonnaise'], name: 'Mayonnaise (1 tbsp)', calories: 94, protein: 0.1, carbs: 0.1, fat: 10, fiber: 0 },
         { keys: ['ranch'], name: 'Ranch Dressing (2 tbsp)', calories: 129, protein: 0.4, carbs: 2, fat: 13, fiber: 0 },
         { keys: ['butter'], name: 'Butter (1 tbsp)', calories: 102, protein: 0.1, carbs: 0, fat: 11.5, fiber: 0 },
-        { keys: ['olive oil', 'oil'], name: 'Olive Oil (1 tbsp)', calories: 119, protein: 0, carbs: 0, fat: 13.5, fiber: 0 }
+        { keys: ['olive oil', 'oil'], name: 'Olive Oil (1 tbsp)', calories: 119, protein: 0, carbs: 0, fat: 13.5, fiber: 0 },
+        { keys: ['honey'], name: 'Honey (1 tbsp)', calories: 64, protein: 0.1, carbs: 17, fat: 0, fiber: 0 },
+        { keys: ['maple syrup', 'syrup'], name: 'Maple Syrup (1 tbsp)', calories: 52, protein: 0, carbs: 13, fat: 0, fiber: 0 }
       ];
 
       const segments = text.split(/,|\band\b|\n|\+/i).map(s => s.trim()).filter(Boolean);
@@ -1318,14 +1473,14 @@
             fiber: Math.round(found.fiber * adjustedMult * 10) / 10
           });
         } else {
-          // 0g protein default for unknown non-protein items
+          // Conservative fallback (never 12g protein)
           results.push({
-            name: `${seg} (Offline Est.)`,
-            calories: 80,
-            protein: 0,
-            carbs: 15,
-            fat: 2,
-            fiber: 1
+            name: `${seg} (Est. - check AI)`,
+            calories: 50,
+            protein: 1,
+            carbs: 8,
+            fat: 1,
+            fiber: 0
           });
         }
       });
@@ -2026,6 +2181,10 @@
       state.config.mealPlannerTableId = document.getElementById('cfg-meal-planner-table').value.trim() || MEAL_PLANNER_TABLE_ID;
       state.config.airtablePat = document.getElementById('cfg-airtable-pat').value.trim();
       state.config.geminiApiKey = document.getElementById('cfg-gemini-key').value.trim();
+      state.config.geminiModelOverride = normalizeModelId(document.getElementById('cfg-gemini-model-override')?.value || '');
+      if (state.config.geminiModelOverride) {
+        state.config.geminiModel = state.config.geminiModelOverride;
+      }
       state.config.autoLogDinner = Boolean(document.getElementById('cfg-auto-log-dinner').checked);
 
       saveState();
@@ -2047,12 +2206,14 @@
       // Capture any typed values currently in the inputs even if Save wasn't pressed yet
       const patVal = document.getElementById('cfg-airtable-pat')?.value.trim() || state.config.airtablePat || '';
       const gemVal = document.getElementById('cfg-gemini-key')?.value.trim() || state.config.geminiApiKey || '';
+      const overrideVal = normalizeModelId(document.getElementById('cfg-gemini-model-override')?.value || state.config.geminiModelOverride || '');
       const baseVal = document.getElementById('cfg-airtable-base')?.value.trim() || state.config.airtableBaseId;
       const tblVal = document.getElementById('cfg-airtable-table')?.value.trim() || state.config.airtableTableId;
       const mpVal = document.getElementById('cfg-meal-planner-table')?.value.trim() || state.config.mealPlannerTableId;
 
       state.config.airtablePat = patVal;
       state.config.geminiApiKey = gemVal;
+      state.config.geminiModelOverride = overrideVal;
       state.config.airtableBaseId = baseVal;
       state.config.airtableTableId = tblVal;
       state.config.mealPlannerTableId = mpVal;
@@ -2064,7 +2225,8 @@
         m: mpVal,
         p: patVal,
         g: gemVal,
-        gm: state.config.geminiModel || GEMINI_MODEL_CANDIDATES[0],
+        gm: state.config.geminiModel || '',
+        go: overrideVal,
         a: Boolean(state.config.autoLogDinner),
         tg: state.targets,
         st: state.staples
@@ -2095,6 +2257,7 @@
         if (data.p) state.config.airtablePat = data.p;
         if (data.g) state.config.geminiApiKey = data.g;
         if (data.gm) state.config.geminiModel = data.gm;
+        if (typeof data.go === 'string') state.config.geminiModelOverride = data.go;
         if (typeof data.a === 'boolean') state.config.autoLogDinner = data.a;
         if (data.tg) state.targets = { ...state.targets, ...data.tg };
         if (Array.isArray(data.st) && data.st.length > 0) state.staples = data.st;
@@ -2572,13 +2735,13 @@
 
       // Gemini AI active vs Fallback status badges
       const hasGemini = Boolean((state.config.geminiApiKey || '').trim());
-      const activeModel = state.config.geminiModel || GEMINI_MODEL_CANDIDATES[0];
+      const activeModel = state.config.geminiModelOverride || state.config.geminiModel || 'Auto-Discover';
       const headerGeminiBadge = document.getElementById('header-gemini-badge');
       const inlineParserPill = document.getElementById('inline-parser-pill');
 
       if (hasGemini) {
         if (headerGeminiBadge) {
-          headerGeminiBadge.textContent = '✨ Gemini Active';
+          headerGeminiBadge.textContent = `✨ Gemini Active${state.config.geminiModel ? ` (${state.config.geminiModel})` : ''}`;
           headerGeminiBadge.className = 'text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition truncate';
         }
         if (inlineParserPill) {
@@ -2747,6 +2910,7 @@
         document.getElementById('input-target-fiber').value = state.targets.fiber;
       } else if (id === 'modal-settings') {
         document.getElementById('cfg-gemini-key').value = state.config.geminiApiKey || '';
+        document.getElementById('cfg-gemini-model-override').value = state.config.geminiModelOverride || '';
         document.getElementById('cfg-airtable-base').value = state.config.airtableBaseId || DEFAULT_BASE_ID;
         document.getElementById('cfg-airtable-table').value = state.config.airtableTableId || NUTRITION_TABLE_ID;
         document.getElementById('cfg-meal-planner-table').value = state.config.mealPlannerTableId || MEAL_PLANNER_TABLE_ID;
