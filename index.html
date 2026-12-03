@@ -42,6 +42,48 @@
       to { opacity: 1; transform: translateY(0); }
     }
     .animate-in { animation: fadeSlide 0.2s ease-out forwards; }
+
+    /* Responsive Dashboard Layout: Desktop 2-Column vs Mobile Exact Order */
+    @media (min-width: 900px) {
+      .dashboard-grid {
+        display: grid;
+        grid-template-columns: 420px 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      .col-left,
+      .col-right {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+      }
+    }
+
+    @media (max-width: 899px) {
+      .dashboard-grid {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .col-left,
+      .col-right {
+        display: contents;
+      }
+      .order-mobile-1 { order: 1; }
+      .order-mobile-2 { order: 2; }
+      .order-mobile-3 { order: 3; }
+      .order-mobile-4 { order: 4; }
+      .order-mobile-5 { order: 5; }
+      .order-mobile-6 { order: 6; }
+    }
+
+    /* Textarea polish with right clearance for Grammarly / browser badges */
+    #input-food-log {
+      min-height: 56px;
+      padding: 10px 44px 10px 12px;
+      line-height: 1.4;
+    }
   </style>
 </head>
 <body class="min-h-screen bg-[#0a0b0e] text-zinc-100 pb-12 overflow-x-hidden selection:bg-emerald-500/30">
@@ -70,7 +112,7 @@
           <div class="flex items-center gap-1.5 flex-wrap">
             <h1 class="text-base font-extrabold tracking-tight text-white">MacroPulse</h1>
             <span class="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">RECOMP</span>
-            <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">v2.5</span>
+            <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">v2.6</span>
           </div>
           <p id="header-date-subtitle" class="text-xs text-zinc-400 font-medium">Today</p>
         </div>
@@ -127,30 +169,19 @@
     </header>
 
     <!-- RESPONSIVE MAIN LAYOUT: Mobile Stacked (<900px) / Desktop 2-Column (900px+) -->
-    <div class="grid grid-cols-1 min-[900px]:grid-cols-12 gap-4 items-start">
+    <main class="dashboard-grid">
 
-      <!-- 2. TONIGHT'S PLANNED DINNER BANNER (Mobile #2, Desktop Right Top) -->
-      <section class="min-[900px]:col-start-6 min-[900px]:col-span-7 min-[900px]:row-start-1 rounded-2xl bg-gradient-to-r from-sky-950/50 via-[#13151b] to-[#13151b] border border-sky-500/30 p-3.5 space-y-2.5 shadow-lg">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="text-base flex-shrink-0">🍽️</span>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Tonight's Planned Dinner</span>
-                <span id="badge-dinner-auto" class="hidden text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Auto-Log ON</span>
-              </div>
-              <h2 id="dinner-title" class="text-sm font-bold text-white truncate">Connect Airtable to auto-load dinners</h2>
-            </div>
-          </div>
+      <!-- LEFT COLUMN (Desktop: Targets + 7-Day Trend Chart) -->
+      <div class="col-left">
 
-          <div class="flex items-center gap-1.5 flex-shrink-0">
-            <button type="button" id="btn-open-week-menu"
-              class="px-2.5 py-1.5 rounded-xl bg-[#191c24] hover:bg-zinc-800 border border-[#1e222d] text-[11px] font-semibold text-zinc-200 transition whitespace-nowrap">
-              📅 Week
-            </button>
-            <button type="button" id="btn-log-dinner"
-              class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-zinc-950 font-bold text-xs shadow transition whitespace-nowrap">
-              + Log Dinner
+        <!-- DAILY RECOMP TARGETS CARD (Mobile #2, Desktop Left Top) -->
+        <section class="order-mobile-2 rounded-2xl bg-[#13151b] border border-[#1e222d] p-4 shadow-xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">Daily Recomp Targets</span>
+            <button type="button" id="btn-open-targets"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 transition">
+              <span>✎</span>
+              <span>Edit Targets</span>
             </button>
           </div>
         </div>
@@ -282,17 +313,155 @@
             + Weigh-in
           </button>
         </div>
-      </section>
+        </section>
 
-      <!-- 4. QUICK FOOD LOGGER CARD (Mobile #4, Desktop Right #2) -->
-      <section class="min-[900px]:col-start-6 min-[900px]:col-span-7 rounded-2xl bg-[#13151b] border border-[#1e222d] p-4 space-y-3 shadow-xl">
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <span id="coaching-tip-text" class="text-zinc-300 font-medium truncate">💡 130g protein left — start with Protein Coffee (30g)</span>
-          <button type="button" id="btn-ai-status-badge"
-            class="font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition flex-shrink-0">
-            ⚠️ No Gemini Key
-          </button>
-        </div>
+        <!-- 7-DAY RECOMP TRENDS CARD (Mobile #6, Desktop Left Bottom) -->
+        <section class="order-mobile-6 rounded-2xl bg-[#13151b] border border-[#1e222d] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">7-Day Recomp Trends</h2>
+              <p id="trend-chart-subtitle" class="text-[11px] text-zinc-400">Protein (g) vs. 130g Target</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-[#191c24] p-1 border border-[#1e222d]">
+              <button type="button" id="btn-chart-macros"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 transition">
+                Macros
+              </button>
+              <button type="button" id="btn-chart-weight"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-zinc-200 transition">
+                Weight
+              </button>
+            </div>
+          </div>
+
+          <div class="relative w-full h-44 bg-[#191c24] rounded-xl border border-[#1e222d] p-2">
+            <canvas id="recompTrendCanvas" class="w-full h-full block"></canvas>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (Desktop: Dinner Banner + Food Logger + Staples + Food Log) -->
+      <div class="col-right">
+
+        <!-- TONIGHT'S PLANNED DINNER BANNER (Mobile #1, Desktop Right Top) -->
+        <section class="order-mobile-1 rounded-2xl bg-gradient-to-r from-sky-950/50 via-[#13151b] to-[#13151b] border border-sky-500/30 p-3.5 space-y-2.5 shadow-lg">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-base flex-shrink-0">🍽️</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Tonight's Planned Dinner</span>
+                  <span id="badge-dinner-auto" class="hidden text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Auto-Log ON</span>
+                </div>
+                <h2 id="dinner-title" class="text-sm font-bold text-white truncate">Connect Airtable to auto-load dinners</h2>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button type="button" id="btn-open-week-menu"
+                class="px-2.5 py-1.5 rounded-xl bg-[#191c24] hover:bg-zinc-800 border border-[#1e222d] text-[11px] font-semibold text-zinc-200 transition whitespace-nowrap">
+                📅 Week
+              </button>
+              <button type="button" id="btn-log-dinner"
+                class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-zinc-950 font-bold text-xs shadow transition whitespace-nowrap">
+                + Log Dinner
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 text-[11px] text-zinc-400 pt-1.5 border-t border-[#1e222d]">
+            <span id="dinner-subtitle" class="font-mono text-zinc-300 truncate">Add Airtable PAT in Settings (⚙️) to sync Meal Planner</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0">
+              <input id="chk-auto-dinner" type="checkbox" class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+              <span class="text-[11px] font-medium text-zinc-300">Auto-add</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- QUICK FOOD LOGGER CARD (Mobile #3, Desktop Right #2) -->
+        <section class="order-mobile-3 rounded-2xl bg-[#13151b] border border-[#1e222d] p-4 space-y-3 shadow-xl">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span id="coaching-tip-text" class="text-zinc-300 font-medium truncate">💡 130g protein left — start with Protein Coffee (30g)</span>
+            <button type="button" id="btn-ai-status-badge"
+              class="font-mono text-[10px] font-semibold px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition flex-shrink-0">
+              ⚠️ No Gemini Key
+            </button>
+          </div>
+
+          <!-- Attached Photo Preview Strip -->
+          <div id="attached-photo-strip" class="hidden rounded-xl bg-[#191c24] border border-emerald-500/40 p-2.5 flex items-center justify-between gap-3 animate-in">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img id="attached-photo-thumb" src="" alt="Attached meal" class="w-12 h-12 rounded-lg object-cover border border-zinc-700 flex-shrink-0" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-emerald-300 truncate">Image attached for Gemini Vision</div>
+                <div class="text-[11px] text-zinc-400 truncate">Add optional portion note or click Log Food +</div>
+              </div>
+            </div>
+            <button type="button" id="btn-remove-photo"
+              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-rose-500/20 text-xs font-semibold text-zinc-300 hover:text-rose-300 border border-zinc-700 transition flex-shrink-0">
+              Remove
+            </button>
+          </div>
+
+          <!-- Food Input & Action Buttons -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <textarea id="input-food-log" rows="2"
+              placeholder="What did you eat? e.g. '2 tbsp ketchup, 6oz chicken breast' or paste screenshot (Ctrl+V / Cmd+V)..."
+              class="flex-1 rounded-xl bg-[#191c24] border border-[#1e222d] focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-white placeholder-zinc-500 outline-none resize-none transition"></textarea>
+
+            <div class="flex items-center gap-2 justify-end flex-shrink-0">
+              <button type="button" id="btn-snap-camera" title="Snap camera photo"
+                class="px-3 py-2.5 rounded-xl bg-[#191c24] hover:bg-zinc-800 active:scale-95 border border-[#1e222d] text-xs font-semibold text-zinc-200 transition flex items-center gap-1 whitespace-nowrap">
+                <span>📷</span>
+                <span>Snap</span>
+              </button>
+              <button type="button" id="btn-upload-photo" title="Upload food or label photo"
+                class="px-3 py-2.5 rounded-xl bg-[#191c24] hover:bg-zinc-800 active:scale-95 border border-[#1e222d] text-xs font-semibold text-zinc-200 transition flex items-center gap-1 whitespace-nowrap">
+                <span>🖼️</span>
+                <span>Photo</span>
+              </button>
+              <button type="button" id="btn-submit-log"
+                class="flex-1 sm:flex-initial justify-center px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 font-bold text-sm shadow-lg shadow-emerald-950/60 transition flex items-center gap-1.5 whitespace-nowrap">
+                <span id="submit-log-label">Log Food +</span>
+              </button>
+            </div>
+          </div>
+
+          <input id="file-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="file-photo-input" type="file" accept="image/*" class="hidden" />
+        </section>
+
+        <!-- 1-TAP STAPLES CARD (Mobile #4, Desktop Right #3) -->
+        <section class="order-mobile-4 rounded-2xl bg-[#13151b] border border-[#1e222d] p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">⚡ 1-Tap Staples</span>
+            <button type="button" id="btn-open-custom-staple" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition">
+              + Custom Staple
+            </button>
+          </div>
+          <div id="staples-list-container" class="flex flex-wrap items-center gap-2"></div>
+        </section>
+
+        <!-- TODAY'S FOOD LOG CARD (Mobile #5, Desktop Right #4) -->
+        <section class="order-mobile-5 rounded-2xl bg-[#13151b] border border-[#1e222d] p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h2 id="food-log-card-title" class="text-sm font-bold text-white">Today's Food Log</h2>
+              <span id="food-log-count-pill" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[#191c24] text-zinc-400">0 items</span>
+            </div>
+            <button type="button" id="btn-clear-day" class="text-xs font-medium text-zinc-500 hover:text-rose-400 transition px-2 py-1 rounded-lg hover:bg-rose-500/10">
+              Clear Day
+            </button>
+          </div>
+
+          <div id="food-log-items-container" class="space-y-2"></div>
+        </section>
+
+      </div>
+
+    </main>
+  </div>
 
         <!-- Attached Photo Preview Strip -->
         <div id="attached-photo-strip" class="hidden rounded-xl bg-[#191c24] border border-emerald-500/40 p-2.5 flex items-center justify-between gap-3 animate-in">
