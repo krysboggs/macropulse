@@ -1,0 +1,2683 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MacroPulse AI — Nutrition & Recomp Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            surface: {
+              950: '#09090b',
+              900: '#111114',
+              850: '#18181d',
+              800: '#202027'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar hiding for horizontal staple strip */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(6px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop { animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .sync-pulse { animation: pulseDot 2s infinite; }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-950 text-zinc-100 pb-36 min-[900px]:pb-10 overflow-x-hidden selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Main Responsive Container: Single-Column on Phone (<900px), Two-Column Command Center on Laptop (900px+) -->
+  <div class="max-w-md min-[900px]:max-w-6xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- Top Header with Date Navigation & Two-Way Airtable Controls -->
+    <header class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-900/90 border border-zinc-800/90 px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-950/50">
+          <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base font-extrabold tracking-tight text-white">MacroPulse</h1>
+            <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">Recomp</span>
+          </div>
+          <p id="header-date" class="text-xs text-zinc-400 font-medium">Today</p>
+        </div>
+      </div>
+
+      <!-- Date Navigator -->
+      <div class="flex items-center gap-1.5 bg-surface-850 border border-zinc-800 rounded-xl px-2 py-1 order-3 min-[900px]:order-2 w-full min-[900px]:w-auto justify-between">
+        <button onclick="shiftSelectedDate(-1)" title="Previous Day"
+          class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <div class="flex items-center gap-2">
+          <input id="active-date-picker" type="date" onchange="handleDateChange(this.value)"
+            class="bg-transparent font-mono text-xs font-semibold text-zinc-100 outline-none cursor-pointer [color-scheme:dark]" />
+          <button id="btn-jump-today" onclick="jumpToToday()"
+            class="hidden text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 transition">
+            Today
+          </button>
+        </div>
+        <button onclick="shiftSelectedDate(1)" title="Next Day"
+          class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Two-Way Airtable Sync & Settings Actions -->
+      <div class="flex items-center gap-2 order-2 min-[900px]:order-3">
+        <button id="btn-pull-sync" onclick="pullFromAirtable(false)" title="Pull Latest from Airtable"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-800 text-xs font-semibold text-zinc-200 transition">
+          <svg id="pull-icon" class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">Pull</span>
+        </button>
+
+        <button id="btn-quick-sync" onclick="syncToAirtable()" title="Push & Sync to Airtable"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-800 text-xs font-semibold text-zinc-200 transition">
+          <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+          <span id="sync-btn-label">Sync</span>
+        </button>
+
+        <button onclick="openModal('modal-settings')" aria-label="Settings and Airtable Sync"
+          class="p-2.5 rounded-xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-800 text-zinc-300 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- RESPONSIVE GRID: Single-Column on Phone (<900px), Two-Column Command Center on Laptop (900px+) -->
+    <div class="grid grid-cols-1 min-[900px]:grid-cols-12 gap-4 items-start">
+
+      <!-- LEFT COLUMN (5 cols on Desktop): Hero Protein Card, 2x2 Macro Grid, Biometrics & 7-Day Trends -->
+      <div class="min-[900px]:col-span-5 space-y-4">
+
+        <!-- 1. TOP DASHBOARD: Hero Protein Card + 2x2 Macro Grid -->
+        <section class="rounded-2xl bg-surface-900 border border-zinc-800/90 p-4 shadow-xl space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">Daily Recomp Targets</span>
+            <button onclick="openModal('modal-weighin')"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 transition">
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+              Edit Targets
+            </button>
+          </div>
+
+          <!-- HERO 130g PROTEIN CARD -->
+          <div onclick="openModal('modal-weighin')" title="Tap to edit Protein target"
+            class="cursor-pointer rounded-2xl bg-gradient-to-br from-emerald-950/70 via-emerald-900/25 to-surface-850 border border-emerald-500/40 hover:border-emerald-400/70 p-4 relative overflow-hidden transition shadow-lg shadow-emerald-950/20">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">Protein Priority</span>
+                <span id="protein-pct-badge" class="text-[10px] font-mono font-semibold text-emerald-300/80">0%</span>
+              </div>
+              <span id="protein-remaining-badge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">130g left</span>
+            </div>
+            <div class="my-2.5 flex items-baseline justify-between">
+              <div class="flex items-baseline gap-1.5">
+                <span id="val-protein" class="text-4xl font-extrabold font-mono tracking-tight text-white">0</span>
+                <span id="target-protein-label" class="text-sm font-mono font-semibold text-zinc-400">/ 130g</span>
+              </div>
+              <span class="text-[11px] text-zinc-400 font-medium">Recomp Anchor</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-zinc-800/90 overflow-hidden p-0.5 border border-zinc-700/50">
+              <div id="bar-protein" class="h-full rounded-full bg-gradient-to-r from-emerald-500 via-emerald-400 to-teal-300 transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- 2x2 MACRO GRID: Calories, Carbs, Fat, Fiber -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Calories Card -->
+            <div onclick="openModal('modal-weighin')" title="Tap to edit Calorie target"
+              class="cursor-pointer rounded-xl bg-surface-850 border border-zinc-800 hover:border-amber-400/50 p-3 flex flex-col justify-between transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Calories</span>
+                <span id="cal-remaining-badge" class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">1,650 left</span>
+              </div>
+              <div class="my-1.5 flex items-baseline gap-1">
+                <span id="val-calories" class="text-xl font-extrabold font-mono text-white">0</span>
+                <span id="target-cal-label" class="text-[11px] font-mono text-zinc-400">/ 1,650</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                <div id="bar-calories" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-orange-400 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Carbs Card -->
+            <div onclick="openModal('modal-weighin')" title="Tap to edit Carbs target"
+              class="cursor-pointer rounded-xl bg-surface-850 border border-zinc-800 hover:border-violet-400/50 p-3 flex flex-col justify-between transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-violet-400">Carbs</span>
+                <span id="carbs-remaining-badge" class="text-[10px] font-mono text-zinc-400">145g left</span>
+              </div>
+              <div class="my-1.5 flex items-baseline gap-1">
+                <span id="val-carbs" class="text-xl font-extrabold font-mono text-white">0</span>
+                <span id="target-carbs-label" class="text-[11px] font-mono text-zinc-400">/ 145g</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                <div id="bar-carbs" class="h-full rounded-full bg-violet-400 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Fat Card -->
+            <div onclick="openModal('modal-weighin')" title="Tap to edit Fat target"
+              class="cursor-pointer rounded-xl bg-surface-850 border border-zinc-800 hover:border-rose-400/50 p-3 flex flex-col justify-between transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-rose-400">Fat</span>
+                <span id="fat-remaining-badge" class="text-[10px] font-mono text-zinc-400">55g left</span>
+              </div>
+              <div class="my-1.5 flex items-baseline gap-1">
+                <span id="val-fat" class="text-xl font-extrabold font-mono text-white">0</span>
+                <span id="target-fat-label" class="text-[11px] font-mono text-zinc-400">/ 55g</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                <div id="bar-fat" class="h-full rounded-full bg-rose-400 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <!-- Fiber Card -->
+            <div onclick="openModal('modal-weighin')" title="Tap to edit Fiber target"
+              class="cursor-pointer rounded-xl bg-surface-850 border border-zinc-800 hover:border-teal-400/50 p-3 flex flex-col justify-between transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-teal-400">Fiber</span>
+                <span id="fiber-remaining-badge" class="text-[10px] font-mono text-zinc-400">28g left</span>
+              </div>
+              <div class="my-1.5 flex items-baseline gap-1">
+                <span id="val-fiber" class="text-xl font-extrabold font-mono text-white">0</span>
+                <span id="target-fiber-label" class="text-[11px] font-mono text-zinc-400">/ 28g</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden">
+                <div id="bar-fiber" class="h-full rounded-full bg-teal-400 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Expenditure & EMA Trend Weight Strip -->
+          <div class="rounded-xl bg-surface-850 border border-zinc-800/90 px-3 py-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Scale / Trend</div>
+                <div class="text-xs font-mono font-bold text-zinc-100">
+                  <span id="val-scale-weight">154.2</span> <span class="text-zinc-500">/</span> <span id="val-trend-weight" class="text-emerald-400">154.6</span> <span class="text-[10px] text-zinc-400">lb</span>
+                </div>
+              </div>
+              <div class="h-7 w-px bg-zinc-800"></div>
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Est. TDEE</div>
+                <div class="text-xs font-mono font-bold text-sky-400">
+                  <span id="val-tdee">2,050</span> <span class="text-[10px] text-zinc-400">kcal</span>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="openModal('modal-weighin')"
+              class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-xs font-semibold text-emerald-400 border border-zinc-700/80 transition whitespace-nowrap">
+              + Weigh-in
+            </button>
+          </div>
+        </section>
+
+        <!-- 7-DAY RECOMP TREND CHART -->
+        <section class="rounded-2xl bg-surface-900 border border-zinc-800/90 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">7-Day Recomp Trends</h2>
+              <p id="chart-subtitle" class="text-[11px] text-zinc-400">Protein (g) vs. 130g Target</p>
+            </div>
+            <div class="inline-flex rounded-xl bg-surface-850 p-1 border border-zinc-800">
+              <button id="tab-chart-macros" onclick="setChartMode('macros')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 transition">
+                Macros
+              </button>
+              <button id="tab-chart-weight" onclick="setChartMode('weight')"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-zinc-200 transition">
+                Weight
+              </button>
+            </div>
+          </div>
+
+          <div class="relative w-full h-44 bg-surface-850/60 rounded-xl border border-zinc-800/70 p-2">
+            <canvas id="trendChart" class="w-full h-full block"></canvas>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (7 cols on Desktop): Quick-Log, 1-Tap Staples, Tonight's Dinner & Editable Food Log -->
+      <div class="min-[900px]:col-span-7 space-y-4">
+
+        <!-- Desktop Inline Natural Language & Multimodal Quick-Log Card (Hidden on Mobile where sticky bottom bar is used) -->
+        <section class="hidden min-[900px]:block rounded-2xl bg-surface-900 border border-zinc-800/90 p-4 space-y-2.5 shadow-xl">
+          <div class="flex items-center justify-between text-xs">
+            <span id="desktop-nudge-text" class="text-zinc-300 font-medium">💡 130g protein left — start with Protein Coffee (30g)</span>
+            <span id="desktop-parser-pill" class="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Smart Parser</span>
+          </div>
+
+          <!-- Attached Photo Thumbnail Preview (Desktop) -->
+          <div id="desktop-photo-preview-wrap" class="hidden rounded-xl bg-surface-850 border border-emerald-500/35 p-2 flex items-center justify-between gap-3 animate-pop">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img id="desktop-photo-preview-img" src="" alt="Meal preview" class="w-12 h-12 rounded-lg object-cover border border-zinc-700 flex-shrink-0" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-emerald-300 truncate">Photo attached</div>
+                <div class="text-[11px] text-zinc-400 truncate">Add optional note (e.g., "ate half", "2 servings") or click Log</div>
+              </div>
+            </div>
+            <button type="button" onclick="clearAttachedPhoto()"
+              class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-rose-500/20 text-xs font-semibold text-zinc-300 hover:text-rose-300 border border-zinc-700 transition flex-shrink-0">
+              Remove (×)
+            </button>
+          </div>
+
+          <form onsubmit="handleQuickLog(event, 'desktop-quick-log-input')" class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <input id="desktop-quick-log-input" type="text" autocomplete="off"
+                placeholder="Type meal, paste screenshot (Cmd+V), or attach photo — Press Enter"
+                class="w-full pl-3.5 pr-10 py-3 rounded-xl bg-surface-850 border border-zinc-700/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-white placeholder-zinc-500 outline-none transition" />
+              <button type="button" onclick="startVoiceDictation('desktop-quick-log-input')" title="Dictate food"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-emerald-400 hover:bg-zinc-800 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" />
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" onclick="triggerCameraInput()" title="Snap photo with camera"
+              class="px-3 py-3 rounded-xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-700/80 text-xs font-semibold text-zinc-200 transition flex items-center gap-1 whitespace-nowrap">
+              <span>📷</span>
+              <span>Snap</span>
+            </button>
+            <button type="button" onclick="triggerGalleryInput()" title="Upload meal photo or nutrition label screenshot"
+              class="px-3 py-3 rounded-xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-700/80 text-xs font-semibold text-zinc-200 transition flex items-center gap-1 whitespace-nowrap">
+              <span>🖼️</span>
+              <span>Photo</span>
+            </button>
+
+            <button type="submit" id="desktop-btn-log-submit"
+              class="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 font-bold text-sm shadow-lg shadow-emerald-950/60 transition flex items-center gap-1.5 whitespace-nowrap">
+              <span id="desktop-log-submit-text">Log Food</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </button>
+          </form>
+        </section>
+
+        <!-- ADHD-FRIENDLY 1-TAP STAPLES BAR -->
+        <section class="rounded-2xl bg-surface-900 border border-zinc-800/90 p-3.5 space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-400">⚡ 1-Tap Staples</span>
+            <button onclick="openModal('modal-staple')" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition">
+              + Custom Staple
+            </button>
+          </div>
+          <div id="staples-container" class="flex min-[900px]:flex-wrap items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </section>
+
+        <!-- TONIGHT'S PLANNED DINNER BANNER (Connected to Airtable Meal Planner: tblloeN2TQ2f1AwsG) -->
+        <section id="planned-dinner-card" class="rounded-2xl bg-gradient-to-r from-sky-950/60 via-surface-900 to-surface-900 border border-sky-500/30 p-3.5 space-y-2.5 shadow-lg">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base flex-shrink-0">🍽️</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span id="dinner-card-eyebrow" class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Tonight's Planned Dinner</span>
+                  <span id="dinner-auto-badge" class="hidden text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Auto-Log ON</span>
+                </div>
+                <h3 id="dinner-card-title" class="text-sm font-bold text-white truncate">Connect Airtable to auto-load dinners</h3>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-shrink-0">
+              <button type="button" onclick="openWeeklyMenuModal()" title="View 7-Day Weekly Menu"
+                class="px-2.5 py-1.5 rounded-xl bg-surface-850 hover:bg-surface-800 border border-zinc-700/80 text-[11px] font-semibold text-zinc-200 transition whitespace-nowrap">
+                📅 Week
+              </button>
+              <button type="button" id="btn-view-recipe" onclick="openRecipeModal()"
+                class="hidden px-2.5 py-1.5 rounded-xl bg-surface-850 hover:bg-surface-800 border border-zinc-700/80 text-[11px] font-semibold text-sky-300 transition whitespace-nowrap">
+                Recipe
+              </button>
+              <button type="button" id="btn-log-planned-dinner" onclick="logPlannedDinner(false)"
+                class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-zinc-950 font-bold text-xs shadow transition whitespace-nowrap">
+                + Log Dinner
+              </button>
+            </div>
+          </div>
+
+          <div id="dinner-card-meta" class="flex items-center justify-between gap-2 text-[11px] text-zinc-400 pt-1.5 border-t border-zinc-800/80">
+            <span id="dinner-card-macros" class="font-mono text-zinc-300 truncate">Add Airtable PAT in Settings (⚙️) to sync Meal Planner</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0">
+              <input id="toggle-auto-dinner-inline" type="checkbox" onchange="toggleAutoLogDinner(this.checked)"
+                class="w-3.5 h-3.5 rounded accent-emerald-500 bg-surface-850 border-zinc-700 cursor-pointer" />
+              <span class="text-[11px] font-medium text-zinc-300">Auto-add</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- EDITABLE FOOD LOG FEED / TABLE -->
+        <section class="rounded-2xl bg-surface-900 border border-zinc-800/90 p-4 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2">
+              <h2 id="food-log-heading" class="text-sm font-bold text-white">Today's Food Log</h2>
+              <span id="log-count-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-surface-800 text-zinc-400">0 items</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openEditFoodModal(null)"
+                class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition px-2.5 py-1 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20">
+                + Manual Entry
+              </button>
+              <button onclick="confirmClearDay()"
+                class="text-xs font-medium text-zinc-500 hover:text-rose-400 transition px-2 py-1 rounded-lg hover:bg-rose-500/10">
+                Clear Day
+              </button>
+            </div>
+          </div>
+
+          <!-- Desktop Table Header (Visible only >= 900px) -->
+          <div class="hidden min-[900px]:grid grid-cols-12 gap-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 border-b border-zinc-800/80">
+            <div class="col-span-5">Food Item (Click to Edit)</div>
+            <div class="col-span-1 text-right text-emerald-400">Prot</div>
+            <div class="col-span-1 text-right text-amber-400">Kcal</div>
+            <div class="col-span-1 text-right text-violet-400">Carb</div>
+            <div class="col-span-1 text-right text-rose-400">Fat</div>
+            <div class="col-span-1 text-right text-teal-400">Fib</div>
+            <div class="col-span-2 text-right">Actions</div>
+          </div>
+
+          <div id="food-log-list" class="space-y-2">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared Hidden File Inputs for Rear Camera Snap & Photo/Label Upload -->
+  <input id="input-camera-capture" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageFileSelected(event)" />
+  <input id="input-photo-gallery" type="file" accept="image/*" class="hidden" onchange="handleImageFileSelected(event)" />
+
+  <!-- MOBILE STICKY BOTTOM NATURAL LANGUAGE & PHOTO LOGGER (Hidden on Desktop 900px+) -->
+  <div class="min-[900px]:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-950/95 backdrop-blur-xl border-t border-zinc-800/90 px-4 py-3">
+    <div class="max-w-md mx-auto space-y-2">
+      <!-- Attached Photo Thumbnail Preview (Mobile) -->
+      <div id="mobile-photo-preview-wrap" class="hidden rounded-xl bg-surface-850 border border-emerald-500/35 p-2 flex items-center justify-between gap-2.5 animate-pop">
+        <div class="flex items-center gap-2 min-w-0">
+          <img id="mobile-photo-preview-img" src="" alt="Meal preview" class="w-10 h-10 rounded-lg object-cover border border-zinc-700 flex-shrink-0" />
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold text-emerald-300 truncate">Photo attached</div>
+            <div class="text-[10px] text-zinc-400 truncate">Add optional note (e.g. "ate half") or tap Log</div>
+          </div>
+        </div>
+        <button type="button" onclick="clearAttachedPhoto()"
+          class="px-2 py-1 rounded-lg bg-zinc-800 text-[11px] font-semibold text-zinc-300 hover:text-rose-300 border border-zinc-700 flex-shrink-0">
+          Remove (×)
+        </button>
+      </div>
+
+      <!-- Smart Protein Suggestion Pill (Dynamic) -->
+      <div id="smart-nudge-bar" class="flex items-center justify-between text-[11px] text-zinc-400 px-1 gap-2">
+        <span id="smart-nudge-text" class="truncate">💡 130g protein left — start with Protein Coffee (30g)</span>
+        <span id="parser-mode-pill" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 flex-shrink-0">Smart Parser</span>
+      </div>
+
+      <form id="quick-log-form" onsubmit="handleQuickLog(event, 'quick-log-input')" class="flex items-center gap-1.5">
+        <div class="relative flex-1 min-w-0">
+          <input id="quick-log-input" type="text" autocomplete="off"
+            placeholder="What did you eat? Or snap a photo..."
+            class="w-full pl-3 pr-9 py-3 rounded-2xl bg-surface-850 border border-zinc-700/80 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-sm text-white placeholder-zinc-500 outline-none transition" />
+          <button type="button" id="btn-voice" onclick="startVoiceDictation('quick-log-input')" title="Dictate food"
+            class="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 rounded-xl text-zinc-400 hover:text-emerald-400 hover:bg-zinc-800 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Mobile Camera Snap & Gallery Photo Buttons -->
+        <button type="button" onclick="triggerCameraInput()" title="Snap photo with rear camera"
+          class="p-3 rounded-2xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-700/80 text-sm text-zinc-200 transition flex-shrink-0">
+          📷
+        </button>
+        <button type="button" onclick="triggerGalleryInput()" title="Choose photo or label screenshot"
+          class="p-3 rounded-2xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-700/80 text-sm text-zinc-200 transition flex-shrink-0">
+          🖼️
+        </button>
+
+        <button type="submit" id="btn-log-submit"
+          class="px-3.5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-zinc-950 font-bold text-sm shadow-lg shadow-emerald-950/60 transition flex items-center gap-1 whitespace-nowrap flex-shrink-0">
+          <span id="log-submit-text">Log</span>
+          <svg id="log-submit-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner (No alert() or confirm()) -->
+  <div id="toast-container" class="fixed top-4 inset-x-0 z-50 flex justify-center pointer-events-none px-4">
+    <div id="toast-box" class="hidden max-w-sm w-full rounded-2xl bg-surface-800 border border-zinc-700 shadow-2xl px-4 py-3 flex items-center justify-between gap-3 pointer-events-auto animate-pop">
+      <span id="toast-message" class="text-xs font-medium text-zinc-100"></span>
+      <div id="toast-actions" class="flex items-center gap-2"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: EDIT DAILY MACRO TARGETS, WEIGH-IN & TDEE -->
+  <div id="modal-weighin" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-zinc-800 p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Edit Macro Targets & Biometrics</h3>
+        <button onclick="closeModal('modal-weighin')" class="p-1.5 rounded-xl bg-surface-800 text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1">Scale Weight (lbs)</label>
+            <input id="input-scale-weight" type="number" step="0.1"
+              class="w-full px-3 py-2 rounded-xl bg-surface-850 border border-zinc-700 text-white font-mono text-sm focus:border-emerald-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-sky-400 mb-1">Est. TDEE (kcal)</label>
+            <input id="input-tdee" type="number" step="10"
+              class="w-full px-3 py-2 rounded-xl bg-surface-850 border border-zinc-700 text-white font-mono text-sm focus:border-sky-500 outline-none" />
+          </div>
+        </div>
+        <p class="text-[11px] text-zinc-500">Logging a new scale weight automatically updates your EMA Trend Weight.</p>
+
+        <div class="border-t border-zinc-800 pt-3 grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-emerald-400 mb-1">Protein Target (g)</label>
+            <input id="input-target-protein" type="number"
+              class="w-full px-3 py-2 rounded-xl bg-surface-850 border border-zinc-700 text-white font-mono text-sm focus:border-emerald-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-amber-400 mb-1">Calorie Target (kcal)</label>
+            <input id="input-target-calories" type="number"
+              class="w-full px-3 py-2 rounded-xl bg-surface-850 border border-zinc-700 text-white font-mono text-sm focus:border-amber-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-violet-400 mb-1">Carbs Target (g)</label>
+            <input id="input-target-carbs" type="number"
+              class="w-full px-3 py-2 rounded-xl bg-surface-850 border border-zinc-700 text-white font-mono text-sm focus:border-violet-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-rose-400 mb-1">Fat Target (g)</label>
+            <input id="input-target-fat" type="number"
+              class="w-full px-3 py-2 rounded-xl bg-surface-850 border border-zinc-700 text-white font-mono text-sm focus:border-rose-500 outline-none" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-teal-400 mb-1">Fiber Target (g)</label>
+            <input id="input-target-fiber" type="number"
+              class="w-full px-3 py-2 rounded-xl bg-surface-850 border border-zinc-700 text-white font-mono text-sm focus:border-teal-500 outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <button onclick="saveWeighInAndTargets()"
+        class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm transition">
+        Save Targets & Biometrics
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 1B: EDIT OR ADD INDIVIDUAL FOOD LOG ENTRY -->
+  <div id="modal-edit-food" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-zinc-800 p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 id="edit-food-modal-title" class="text-base font-bold text-white">Edit Food Entry</h3>
+        <button onclick="closeModal('modal-edit-food')" class="p-1.5 rounded-xl bg-surface-800 text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <input type="hidden" id="edit-food-id" />
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-400 mb-1">Food Description</label>
+          <input id="edit-food-name" type="text" placeholder="e.g. 2 Large Eggs"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-surface-850 border border-zinc-700 text-sm text-white focus:border-emerald-500 outline-none" />
+        </div>
+
+        <div class="grid grid-cols-5 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-emerald-400 mb-1">Prot (g)</label>
+            <input id="edit-food-pro" type="number" step="0.1"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-amber-400 mb-1">Kcal</label>
+            <input id="edit-food-cal" type="number" step="1"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-violet-400 mb-1">Carb (g)</label>
+            <input id="edit-food-carb" type="number" step="0.1"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-violet-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-rose-400 mb-1">Fat (g)</label>
+            <input id="edit-food-fat" type="number" step="0.1"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-rose-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-teal-400 mb-1">Fib (g)</label>
+            <input id="edit-food-fib" type="number" step="0.1"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-teal-500" />
+          </div>
+        </div>
+      </div>
+
+      <button onclick="saveEditedFoodItem()"
+        class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm transition">
+        Save Food Item
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADD CUSTOM STAPLE -->
+  <div id="modal-staple" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-zinc-800 p-5 space-y-4 animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">Add 1-Tap Staple Chip</h3>
+        <button onclick="closeModal('modal-staple')" class="p-1.5 rounded-xl bg-surface-800 text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-4 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1">Emoji</label>
+            <input id="staple-emoji" type="text" value="🍗" maxlength="2"
+              class="w-full px-3 py-2.5 rounded-xl bg-surface-850 border border-zinc-700 text-center text-base outline-none" />
+          </div>
+          <div class="col-span-3">
+            <label class="block text-xs font-semibold text-zinc-400 mb-1">Food Name</label>
+            <input id="staple-name" type="text" placeholder="e.g. Chicken Breast (4 oz)"
+              class="w-full px-3 py-2.5 rounded-xl bg-surface-850 border border-zinc-700 text-sm text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-5 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-amber-400 mb-1">Kcal</label>
+            <input id="staple-cal" type="number" placeholder="185"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-emerald-400 mb-1">Prot (g)</label>
+            <input id="staple-pro" type="number" step="0.5" placeholder="35"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-violet-400 mb-1">Carb (g)</label>
+            <input id="staple-carb" type="number" step="0.5" placeholder="0"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-rose-400 mb-1">Fat (g)</label>
+            <input id="staple-fat" type="number" step="0.5" placeholder="4"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-teal-400 mb-1">Fib (g)</label>
+            <input id="staple-fib" type="number" step="0.5" placeholder="0"
+              class="w-full px-2 py-2 rounded-xl bg-surface-850 border border-zinc-700 font-mono text-xs text-white outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <button onclick="saveCustomStaple()"
+        class="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm transition">
+        Save 1-Tap Staple
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL 3: AIRTABLE SYNC, CROSS-DEVICE SETUP LINK & GEMINI API SETTINGS -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-zinc-800 p-5 space-y-4 max-h-[88vh] overflow-y-auto animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white">⚙️ Airtable, Gemini & Cross-Device Sync</h3>
+        <button onclick="closeModal('modal-settings')" class="p-1.5 rounded-xl bg-surface-800 text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <!-- Settings Tabs -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-850 border border-zinc-800">
+        <button id="settings-tab-btn-keys" onclick="switchSettingsTab('keys')"
+          class="py-2 rounded-lg text-xs font-bold bg-zinc-800 text-white transition">
+          Live Sync & Keys
+        </button>
+        <button id="settings-tab-btn-code" onclick="switchSettingsTab('code')"
+          class="py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition">
+          Serverless /api/log
+        </button>
+      </div>
+
+      <!-- TAB A: Live Keys, Cross-Device Link & Airtable Config -->
+      <div id="settings-panel-keys" class="space-y-3">
+        <div class="rounded-xl bg-surface-850 border border-zinc-800 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-400">Airtable MEALS Base</span>
+            <span class="text-[10px] font-mono text-zinc-400">appBAmHaLCTrL32zH</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Base ID</label>
+              <input id="cfg-airtable-base" type="text" value="appBAmHaLCTrL32zH"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-surface-900 border border-zinc-700 font-mono text-xs text-zinc-200 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[10px] text-zinc-400 mb-1">Nutrition Table ID</label>
+              <input id="cfg-airtable-table" type="text" value="tbltKbnFbYO1pkbI0"
+                class="w-full px-2.5 py-1.5 rounded-lg bg-surface-900 border border-zinc-700 font-mono text-xs text-zinc-200 outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">Meal Planner Table ID</label>
+            <input id="cfg-meal-planner-table" type="text" value="tblloeN2TQ2f1AwsG"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-surface-900 border border-zinc-700 font-mono text-xs text-zinc-200 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">Airtable Personal Access Token (PAT)</label>
+            <input id="cfg-airtable-pat" type="password" placeholder="patXXXXXXXXXXXXXX..."
+              class="w-full px-2.5 py-2 rounded-lg bg-surface-900 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-emerald-500" />
+          </div>
+          <label class="flex items-center justify-between gap-3 pt-1 cursor-pointer select-none">
+            <div>
+              <div class="text-xs font-semibold text-zinc-100">Auto-log planned dinners</div>
+              <div class="text-[10px] text-zinc-400">Automatically adds today's Meal Planner dinner on load (once per day)</div>
+            </div>
+            <input id="cfg-auto-log-dinner" type="checkbox" onchange="toggleAutoLogDinner(this.checked)"
+              class="w-4 h-4 rounded accent-emerald-500 bg-surface-900 border-zinc-700 cursor-pointer" />
+          </label>
+        </div>
+
+        <div class="rounded-xl bg-surface-850 border border-zinc-800 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-400">Gemini AI Vision & Parser</span>
+            <span class="text-[10px] text-zinc-400">gemini-2.5-flash</span>
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-400 mb-1">Gemini API Key (Required for Photo/Camera AI)</label>
+            <input id="cfg-gemini-key" type="password" placeholder="AIzaSy..."
+              class="w-full px-2.5 py-2 rounded-lg bg-surface-900 border border-zinc-700 font-mono text-xs text-white outline-none focus:border-sky-500" />
+          </div>
+        </div>
+
+        <!-- Cross-Device One-Click Setup Link (MacBook <-> Android) -->
+        <div class="rounded-xl bg-surface-850/80 border border-zinc-800 p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-zinc-200">📲 Cross-Device Setup Link</span>
+            <button onclick="copySetupLink()"
+              class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/30 text-[11px] font-bold text-sky-300 transition">
+              Copy Setup URL
+            </button>
+          </div>
+          <p class="text-[11px] text-zinc-400 leading-snug">
+            Enter your keys once on your laptop or phone, copy this link, and open it on your other device to transfer your Airtable PAT, Gemini key, targets & auto-dinner setting instantly.
+          </p>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button onclick="saveSettings()"
+            class="flex-1 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs transition">
+            Save Keys
+          </button>
+          <button onclick="syncToAirtable()"
+            class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition">
+            Push to Airtable
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB B: Serverless Proxy Code -->
+      <div id="settings-panel-code" class="hidden space-y-2.5">
+        <p class="text-xs text-zinc-400 leading-relaxed">
+          Optional: Deploy this serverless handler to <span class="text-zinc-200 font-semibold">Vercel</span> or <span class="text-zinc-200 font-semibold">Cloudflare Pages</span> (<code class="text-emerald-400">/api/log.js</code>) to keep your <code class="text-zinc-300">GEMINI_API_KEY</code> and <code class="text-zinc-300">AIRTABLE_PAT</code> off the client.
+        </p>
+        <div class="relative">
+          <pre id="serverless-code-block" class="p-3 rounded-xl bg-surface-950 border border-zinc-800 font-mono text-[10px] text-zinc-300 overflow-x-auto max-h-56 leading-relaxed"></pre>
+          <button onclick="copyServerlessCode()"
+            class="absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-emerald-500 text-zinc-950 font-bold text-[10px] shadow">
+            Copy Code
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: PLANNED DINNER RECIPE & RECOMP NOTES -->
+  <div id="modal-recipe" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-zinc-800 p-5 space-y-4 max-h-[85vh] overflow-y-auto animate-pop">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Meal Planner Recipe</span>
+          <h3 id="recipe-modal-title" class="text-base font-bold text-white">Dinner Recipe</h3>
+        </div>
+        <button onclick="closeModal('modal-recipe')" class="p-1.5 rounded-xl bg-surface-800 text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <div id="recipe-modal-macros" class="rounded-xl bg-surface-850 border border-emerald-500/30 p-3 flex items-center justify-between text-xs font-mono">
+        <span class="text-emerald-300 font-bold">42g P</span>
+        <span class="text-amber-300">440 kcal</span>
+        <span class="text-zinc-300">36C · 13F · 5Fib</span>
+      </div>
+
+      <div id="recipe-modal-notes-wrap" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/25 p-3">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 mb-1">Meal Notes</div>
+        <p id="recipe-modal-notes" class="text-xs text-zinc-200 whitespace-pre-line"></p>
+      </div>
+
+      <div class="rounded-xl bg-surface-850 border border-zinc-800 p-3 space-y-1.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Ingredients & Recomp Portion</div>
+        <p id="recipe-modal-body" class="text-xs text-zinc-200 whitespace-pre-line leading-relaxed">No recipe details provided.</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a id="recipe-modal-link" href="#" target="_blank" rel="noopener noreferrer"
+          class="hidden flex-1 py-2.5 rounded-xl bg-surface-850 hover:bg-surface-800 border border-zinc-700 text-center text-xs font-semibold text-sky-300 transition">
+          Open Source Recipe ↗
+        </a>
+        <button onclick="logPlannedDinner(false); closeModal('modal-recipe');"
+          class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs transition">
+          + Log This Dinner
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: 7-DAY WEEKLY MENU PREVIEW -->
+  <div id="modal-weekly-menu" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-surface-900 border border-zinc-800 p-5 space-y-4 max-h-[85vh] overflow-y-auto animate-pop">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-white">📅 Upcoming 7-Day Menu</h3>
+          <p class="text-[11px] text-zinc-400">Synced from Airtable Meal Planner</p>
+        </div>
+        <button onclick="closeModal('modal-weekly-menu')" class="p-1.5 rounded-xl bg-surface-800 text-zinc-400 hover:text-white">✕</button>
+      </div>
+
+      <div id="weekly-menu-list" class="space-y-2">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * MACROPULSE AI — AIRTABLE MEALS BASE & FIELD CONSTANTS
+     *************************************************************************/
+    const STORAGE_KEY = 'macropulse_state_v3';
+    const DEFAULT_BASE_ID = 'appBAmHaLCTrL32zH';
+    const NUTRITION_TABLE_ID = 'tbltKbnFbYO1pkbI0';
+    const MEAL_PLANNER_TABLE_ID = 'tblloeN2TQ2f1AwsG';
+
+    // Exact Airtable Field IDs for 'Daily Nutrition & Trends' (tbltKbnFbYO1pkbI0)
+    const NUTRITION_FIELDS = {
+      DATE: 'fldhZRKFER0e6DU9A',
+      SCALE_WEIGHT: 'fldvhN4CAFdOtHbqi',
+      TREND_WEIGHT: 'fldo4BS5B0OjGrpVj',
+      CALORIES: 'fldyYCOOSooM3u8VX',
+      PROTEIN: 'fld5fN38XDblVyBS3',
+      CARBS: 'fldfgzJPZT4wZgk3O',
+      FAT: 'fldjUyJbrrIve3obJ',
+      FIBER: 'fldGHiiAbQAvOYUzz',
+      TDEE: 'fldVlH4uAkLGUdbKN',
+      NOTES: 'fld03vXgaaySEI5nk'
+    };
+
+    // Exact Airtable Field IDs for 'Meal Planner' (tblloeN2TQ2f1AwsG)
+    const PLANNER_FIELDS = {
+      NAME: 'fldwMKInWkTVJdP4T',
+      DATE_PLANNED: 'fldAwFXxWXe83nA0Q',
+      SOURCE_URL: 'fldS22Ufa2Ea6mZAl',
+      RECIPE: 'fld6OOUlnYiUs8Cs6',
+      MEAL_TYPE: 'fld5Wvb1QR4cxOdcc',
+      MEAL_NOTES: 'fldmHDmmipE2HR5fi'
+    };
+
+    // Pre-loaded 1-Tap ADHD Staples
+    const DEFAULT_STAPLES = [
+      { id: 'st-1', emoji: '☕', name: 'Protein Coffee', calories: 140, protein: 30, carbs: 3, fat: 1, fiber: 0 },
+      { id: 'st-2', emoji: '🍿', name: 'Air-Popped Popcorn (3 cups)', calories: 95, protein: 3, carbs: 19, fat: 1, fiber: 4 },
+      { id: 'st-3', emoji: '🥣', name: 'Fat-Free Greek Yogurt (1 cup)', calories: 130, protein: 23, carbs: 9, fat: 0, fiber: 0 },
+      { id: 'st-4', emoji: '🧀', name: 'Fat-Free Cottage Cheese (1/2 cup)', calories: 80, protein: 13, carbs: 6, fat: 0, fiber: 0 },
+      { id: 'st-5', emoji: '🥚', name: '2 Large Eggs', calories: 140, protein: 12, carbs: 1, fat: 10, fiber: 0 },
+      { id: 'st-6', emoji: '🌯', name: 'Mission Carb Balance Tortilla', calories: 70, protein: 5, carbs: 19, fat: 2.5, fiber: 15 }
+    ];
+
+    const DEFAULT_HISTORY = [
+      { day: 'Thu', protein: 128, calories: 1620, scale: 155.4, trend: 155.3 },
+      { day: 'Fri', protein: 134, calories: 1680, scale: 155.0, trend: 155.2 },
+      { day: 'Sat', protein: 122, calories: 1790, scale: 155.2, trend: 155.2 },
+      { day: 'Sun', protein: 131, calories: 1610, scale: 154.8, trend: 155.0 },
+      { day: 'Mon', protein: 136, calories: 1640, scale: 154.5, trend: 154.8 },
+      { day: 'Tue', protein: 129, calories: 1650, scale: 154.4, trend: 154.7 },
+      { day: 'Today', protein: 0, calories: 0, scale: 154.2, trend: 154.6 }
+    ];
+
+    let state = loadState();
+    let chartMode = 'macros';
+    let attachedImageBase64 = null;
+    let attachedImagePreviewUrl = null;
+    let activePlannedDinner = null;
+    let weeklyMenuItems = [];
+
+    function getTodayISO() {
+      const d = new Date();
+      const offset = d.getTimezoneOffset();
+      const local = new Date(d.getTime() - offset * 60 * 1000);
+      return local.toISOString().split('T')[0];
+    }
+
+    function formatTimeNow() {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function loadState() {
+      const today = getTodayISO();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('macropulse_state_v2');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (!parsed.logsByDate) parsed.logsByDate = {};
+          parsed.selectedDate = today;
+          if (!parsed.logsByDate[today]) parsed.logsByDate[today] = [];
+          if (!parsed.targets) {
+            parsed.targets = { calories: 1650, protein: 130, carbs: 145, fat: 55, fiber: 28 };
+          }
+          if (!parsed.config) parsed.config = {};
+          if (!parsed.config.airtableBaseId) parsed.config.airtableBaseId = DEFAULT_BASE_ID;
+          if (!parsed.config.airtableTableId) parsed.config.airtableTableId = NUTRITION_TABLE_ID;
+          if (!parsed.config.mealPlannerTableId) parsed.config.mealPlannerTableId = MEAL_PLANNER_TABLE_ID;
+          if (typeof parsed.config.autoLogDinner !== 'boolean') parsed.config.autoLogDinner = false;
+          if (!parsed.autoLoggedDinnerDates) parsed.autoLoggedDinnerDates = {};
+          return parsed;
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+      return {
+        selectedDate: today,
+        targets: {
+          calories: 1650,
+          protein: 130,
+          carbs: 145,
+          fat: 55,
+          fiber: 28
+        },
+        biometrics: {
+          scaleWeight: 154.2,
+          trendWeight: 154.6,
+          tdee: 2050
+        },
+        staples: DEFAULT_STAPLES,
+        logsByDate: {
+          [today]: []
+        },
+        history: DEFAULT_HISTORY,
+        config: {
+          airtableBaseId: DEFAULT_BASE_ID,
+          airtableTableId: NUTRITION_TABLE_ID,
+          mealPlannerTableId: MEAL_PLANNER_TABLE_ID,
+          airtablePat: '',
+          geminiApiKey: '',
+          autoLogDinner: false
+        },
+        autoLoggedDinnerDates: {},
+        lastSyncedAt: null
+      };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+      }
+    }
+
+    function getActiveLogs() {
+      const d = state.selectedDate || getTodayISO();
+      if (!state.logsByDate[d]) state.logsByDate[d] = [];
+      return state.logsByDate[d];
+    }
+
+    function computeDailyTotals() {
+      return getActiveLogs().reduce((acc, item) => ({
+        calories: acc.calories + (Number(item.calories) || 0),
+        protein: acc.protein + (Number(item.protein) || 0),
+        carbs: acc.carbs + (Number(item.carbs) || 0),
+        fat: acc.fat + (Number(item.fat) || 0),
+        fiber: acc.fiber + (Number(item.fiber) || 0)
+      }), { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+    }
+
+    /*************************************************************************
+     * CLIENT-SIDE IMAGE COMPRESSION, CAMERA SNAP & CLIPBOARD PASTE
+     *************************************************************************/
+    function triggerCameraInput() {
+      document.getElementById('input-camera-capture')?.click();
+    }
+
+    function triggerGalleryInput() {
+      document.getElementById('input-photo-gallery')?.click();
+    }
+
+    async function handleImageFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      await attachCompressedImageFile(file);
+      event.target.value = '';
+    }
+
+    async function handlePasteImage(event) {
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          event.preventDefault();
+          const file = item.getAsFile();
+          if (file) await attachCompressedImageFile(file);
+          break;
+        }
+      }
+    }
+
+    function attachCompressedImageFile(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1024;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            attachedImagePreviewUrl = dataUrl;
+            attachedImageBase64 = dataUrl.split(',')[1];
+            updatePhotoPreviewUI();
+            showToast('Photo attached — add an optional note or tap Log');
+            resolve();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function clearAttachedPhoto() {
+      attachedImageBase64 = null;
+      attachedImagePreviewUrl = null;
+      updatePhotoPreviewUI();
+    }
+
+    function updatePhotoPreviewUI() {
+      const mobileWrap = document.getElementById('mobile-photo-preview-wrap');
+      const mobileImg = document.getElementById('mobile-photo-preview-img');
+      const desktopWrap = document.getElementById('desktop-photo-preview-wrap');
+      const desktopImg = document.getElementById('desktop-photo-preview-img');
+
+      if (attachedImagePreviewUrl) {
+        if (mobileImg) mobileImg.src = attachedImagePreviewUrl;
+        if (desktopImg) desktopImg.src = attachedImagePreviewUrl;
+        mobileWrap?.classList.remove('hidden');
+        desktopWrap?.classList.remove('hidden');
+      } else {
+        mobileWrap?.classList.add('hidden');
+        desktopWrap?.classList.add('hidden');
+      }
+    }
+
+    /*************************************************************************
+     * GEMINI 2.5 FLASH MULTIMODAL PARSER + LOCAL FALLBACK PARSER
+     *************************************************************************/
+    async function parseWithGemini(userText, base64Image = null) {
+      const apiKey = (state.config.geminiApiKey || '').trim();
+      if (!apiKey) return null;
+
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const promptText = base64Image
+        ? `Analyze this meal photo or nutrition facts label${userText ? ` along with user note: "${userText}"` : ''}. Break down all visible food items or nutrition label servings into accurate nutritional estimates.`
+        : `Parse this food log into individual food items with accurate calories and macronutrients (protein, carbs, fat, fiber in grams): "${userText}"`;
+
+      const parts = [{ text: promptText }];
+      if (base64Image) {
+        parts.push({
+          inline_data: {
+            mime_type: 'image/jpeg',
+            data: base64Image
+          }
+        });
+      }
+
+      const payload = {
+        contents: [{ parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                name: { type: 'STRING' },
+                calories: { type: 'NUMBER' },
+                protein: { type: 'NUMBER' },
+                carbs: { type: 'NUMBER' },
+                fat: { type: 'NUMBER' },
+                fiber: { type: 'NUMBER' }
+              },
+              required: ['name', 'calories', 'protein', 'carbs', 'fat', 'fiber']
+            }
+          }
+        }
+      };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error(`Gemini API HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawJson) return [];
+      const items = JSON.parse(rawJson);
+      return Array.isArray(items) ? items : [];
+    }
+
+    function parseLocallyFallback(text) {
+      const lexicon = [
+        { keys: ['protein coffee', 'proffee'], name: 'Protein Coffee', calories: 140, protein: 30, carbs: 3, fat: 1, fiber: 0 },
+        { keys: ['popcorn'], name: 'Air-Popped Popcorn (3 cups)', calories: 95, protein: 3, carbs: 19, fat: 1, fiber: 4 },
+        { keys: ['greek yogurt', 'yogurt'], name: 'Fat-Free Greek Yogurt (1 cup)', calories: 130, protein: 23, carbs: 9, fat: 0, fiber: 0 },
+        { keys: ['cottage cheese'], name: 'Fat-Free Cottage Cheese (1/2 cup)', calories: 80, protein: 13, carbs: 6, fat: 0, fiber: 0 },
+        { keys: ['egg', 'eggs'], name: '2 Large Eggs', calories: 140, protein: 12, carbs: 1, fat: 10, fiber: 0 },
+        { keys: ['tortilla', 'mission'], name: 'Mission Carb Balance Tortilla', calories: 70, protein: 5, carbs: 19, fat: 2.5, fiber: 15 },
+        { keys: ['sourdough', 'toast'], name: 'Sourdough Toast (1 slice)', calories: 120, protein: 4, carbs: 24, fat: 0.5, fiber: 1.5 },
+        { keys: ['chicken'], name: 'Chicken Breast (4 oz)', calories: 185, protein: 35, carbs: 0, fat: 4, fiber: 0 },
+        { keys: ['cheese stick', 'string cheese'], name: 'Mozzarella Cheese Stick', calories: 80, protein: 6.5, carbs: 1, fat: 5, fiber: 0 },
+        { keys: ['protein shake', 'whey'], name: 'Whey Protein Shake (1 scoop)', calories: 130, protein: 25, carbs: 3, fat: 1.5, fiber: 0 },
+        { keys: ['banana'], name: 'Medium Banana', calories: 105, protein: 1.3, carbs: 27, fat: 0.4, fiber: 3.1 },
+        { keys: ['rice'], name: 'Cooked White Rice (1 cup)', calories: 205, protein: 4.3, carbs: 45, fat: 0.4, fiber: 0.6 }
+      ];
+
+      const segments = text.split(/,|\band\b|\n|\+/i).map(s => s.trim()).filter(Boolean);
+      const results = [];
+
+      segments.forEach(seg => {
+        const lower = seg.toLowerCase();
+        const qtyMatch = lower.match(/^(\d+(?:\.\d+)?)\s+/);
+        let mult = qtyMatch ? parseFloat(qtyMatch[1]) : 1;
+        if (lower.includes('two ')) mult = 2;
+        if (lower.includes('three ')) mult = 3;
+        if (lower.includes('half')) mult = 0.5;
+
+        const found = lexicon.find(item => item.keys.some(k => lower.includes(k)));
+        if (found) {
+          // Avoid double-multiplying items whose default name already starts with "2 "
+          const adjustedMult = found.name.startsWith('2 ') && mult === 2 ? 1 : mult;
+          results.push({
+            name: adjustedMult !== 1 ? `${seg}` : found.name,
+            calories: Math.round(found.calories * adjustedMult),
+            protein: Math.round(found.protein * adjustedMult * 10) / 10,
+            carbs: Math.round(found.carbs * adjustedMult * 10) / 10,
+            fat: Math.round(found.fat * adjustedMult * 10) / 10,
+            fiber: Math.round(found.fiber * adjustedMult * 10) / 10
+          });
+        } else {
+          results.push({
+            name: seg,
+            calories: 200,
+            protein: 12,
+            carbs: 20,
+            fat: 7,
+            fiber: 2
+          });
+        }
+      });
+
+      return results;
+    }
+
+    async function handleQuickLog(event, inputId) {
+      event.preventDefault();
+      const inputEl = document.getElementById(inputId);
+      const rawText = (inputEl?.value || '').trim();
+      const hasPhoto = Boolean(attachedImageBase64);
+
+      if (!rawText && !hasPhoto) return;
+
+      if (hasPhoto && !(state.config.geminiApiKey || '').trim()) {
+        openModal('modal-settings');
+        showToast('Add your Gemini API key in Settings (⚙️) to analyze meal photos');
+        return;
+      }
+
+      const mobileBtnText = document.getElementById('log-submit-text');
+      const desktopBtnText = document.getElementById('desktop-log-submit-text');
+      if (mobileBtnText) mobileBtnText.textContent = '...';
+      if (desktopBtnText) desktopBtnText.textContent = 'Parsing...';
+
+      try {
+        let parsedItems = null;
+        let sourceLabel = 'Smart Parser';
+
+        if ((state.config.geminiApiKey || '').trim()) {
+          parsedItems = await parseWithGemini(rawText, attachedImageBase64);
+          sourceLabel = hasPhoto ? 'Gemini Vision' : 'Gemini 2.5';
+        }
+
+        if (!parsedItems || parsedItems.length === 0) {
+          parsedItems = parseLocallyFallback(rawText);
+          sourceLabel = 'Smart Parser';
+        }
+
+        const logs = getActiveLogs();
+        let addedProtein = 0;
+        let addedCalories = 0;
+
+        parsedItems.forEach((item, idx) => {
+          const cal = Math.round(Number(item.calories) || 0);
+          const pro = Math.round((Number(item.protein) || 0) * 10) / 10;
+          const carb = Math.round((Number(item.carbs) || 0) * 10) / 10;
+          const fat = Math.round((Number(item.fat) || 0) * 10) / 10;
+          const fib = Math.round((Number(item.fiber) || 0) * 10) / 10;
+
+          addedProtein += pro;
+          addedCalories += cal;
+
+          logs.unshift({
+            id: `log-${Date.now()}-${idx}`,
+            time: formatTimeNow(),
+            name: `${hasPhoto ? '📷 ' : ''}${item.name || rawText || 'Logged Meal'}`,
+            calories: cal,
+            protein: pro,
+            carbs: carb,
+            fat: fat,
+            fiber: fib,
+            source: sourceLabel
+          });
+        });
+
+        if (inputEl) inputEl.value = '';
+        clearAttachedPhoto();
+        saveState();
+        renderAll();
+        showToast(`Logged +${Math.round(addedProtein * 10) / 10}g P · ${addedCalories} kcal (${sourceLabel})`);
+      } catch (err) {
+        console.error('Quick log error:', err);
+        showToast(`Parse error: ${err.message}`);
+      } finally {
+        if (mobileBtnText) mobileBtnText.textContent = 'Log';
+        if (desktopBtnText) desktopBtnText.textContent = 'Log Food';
+      }
+    }
+
+    /*************************************************************************
+     * STAPLES & FOOD LOG ITEM CRUD
+     *************************************************************************/
+    function logStaple(stapleId) {
+      const st = state.staples.find(s => s.id === stapleId);
+      if (!st) return;
+
+      getActiveLogs().unshift({
+        id: `log-${Date.now()}`,
+        time: formatTimeNow(),
+        name: `${st.emoji} ${st.name}`,
+        calories: st.calories,
+        protein: st.protein,
+        carbs: st.carbs,
+        fat: st.fat,
+        fiber: st.fiber,
+        source: 'Staple'
+      });
+
+      saveState();
+      renderAll();
+      showToast(`+${st.protein}g P · ${st.name}`);
+    }
+
+    function saveCustomStaple() {
+      const emoji = document.getElementById('staple-emoji').value.trim() || '🍽️';
+      const name = document.getElementById('staple-name').value.trim();
+      const calories = Math.round(parseFloat(document.getElementById('staple-cal').value) || 0);
+      const protein = Math.round((parseFloat(document.getElementById('staple-pro').value) || 0) * 10) / 10;
+      const carbs = Math.round((parseFloat(document.getElementById('staple-carb').value) || 0) * 10) / 10;
+      const fat = Math.round((parseFloat(document.getElementById('staple-fat').value) || 0) * 10) / 10;
+      const fiber = Math.round((parseFloat(document.getElementById('staple-fib').value) || 0) * 10) / 10;
+
+      if (!name) {
+        showToast('Enter a name for your custom staple');
+        return;
+      }
+
+      state.staples.unshift({
+        id: `st-${Date.now()}`,
+        emoji,
+        name,
+        calories,
+        protein,
+        carbs,
+        fat,
+        fiber
+      });
+
+      document.getElementById('staple-name').value = '';
+      document.getElementById('staple-cal').value = '';
+      document.getElementById('staple-pro').value = '';
+      document.getElementById('staple-carb').value = '';
+      document.getElementById('staple-fat').value = '';
+      document.getElementById('staple-fib').value = '';
+
+      saveState();
+      renderAll();
+      closeModal('modal-staple');
+      showToast(`Added "${name}" to 1-Tap Staples`);
+    }
+
+    function openEditFoodModal(itemId) {
+      const titleEl = document.getElementById('edit-food-modal-title');
+      document.getElementById('edit-food-id').value = itemId || '';
+
+      if (itemId) {
+        const item = getActiveLogs().find(l => l.id === itemId);
+        if (!item) return;
+        titleEl.textContent = 'Edit Food Entry';
+        document.getElementById('edit-food-name').value = item.name;
+        document.getElementById('edit-food-pro').value = item.protein;
+        document.getElementById('edit-food-cal').value = item.calories;
+        document.getElementById('edit-food-carb').value = item.carbs;
+        document.getElementById('edit-food-fat').value = item.fat;
+        document.getElementById('edit-food-fib').value = item.fiber;
+      } else {
+        titleEl.textContent = 'Add Manual Food Entry';
+        document.getElementById('edit-food-name').value = '';
+        document.getElementById('edit-food-pro').value = '';
+        document.getElementById('edit-food-cal').value = '';
+        document.getElementById('edit-food-carb').value = '';
+        document.getElementById('edit-food-fat').value = '';
+        document.getElementById('edit-food-fib').value = '';
+      }
+
+      openModal('modal-edit-food');
+    }
+
+    function saveEditedFoodItem() {
+      const id = document.getElementById('edit-food-id').value;
+      const name = document.getElementById('edit-food-name').value.trim() || 'Manual Food Entry';
+      const protein = Math.round((parseFloat(document.getElementById('edit-food-pro').value) || 0) * 10) / 10;
+      const calories = Math.round(parseFloat(document.getElementById('edit-food-cal').value) || 0);
+      const carbs = Math.round((parseFloat(document.getElementById('edit-food-carb').value) || 0) * 10) / 10;
+      const fat = Math.round((parseFloat(document.getElementById('edit-food-fat').value) || 0) * 10) / 10;
+      const fiber = Math.round((parseFloat(document.getElementById('edit-food-fib').value) || 0) * 10) / 10;
+
+      const logs = getActiveLogs();
+      if (id) {
+        const idx = logs.findIndex(l => l.id === id);
+        if (idx !== -1) {
+          logs[idx] = { ...logs[idx], name, protein, calories, carbs, fat, fiber };
+        }
+      } else {
+        logs.unshift({
+          id: `log-${Date.now()}`,
+          time: formatTimeNow(),
+          name,
+          protein,
+          calories,
+          carbs,
+          fat,
+          fiber,
+          source: 'Manual'
+        });
+      }
+
+      saveState();
+      renderAll();
+      closeModal('modal-edit-food');
+      showToast(id ? `Updated "${name}"` : `Added "${name}"`);
+    }
+
+    function duplicateLogItem(itemId) {
+      const logs = getActiveLogs();
+      const item = logs.find(l => l.id === itemId);
+      if (!item) return;
+
+      logs.unshift({
+        ...item,
+        id: `log-${Date.now()}`,
+        time: formatTimeNow()
+      });
+
+      saveState();
+      renderAll();
+      showToast(`Duplicated "${item.name}"`);
+    }
+
+    function deleteLogItem(itemId) {
+      const d = state.selectedDate || getTodayISO();
+      const logs = getActiveLogs();
+      const removed = logs.find(l => l.id === itemId);
+      state.logsByDate[d] = logs.filter(l => l.id !== itemId);
+
+      saveState();
+      renderAll();
+      if (removed) {
+        showToast(`Removed "${removed.name}"`, [
+          {
+            label: 'Undo',
+            onClick: () => {
+              state.logsByDate[d].unshift(removed);
+              saveState();
+              renderAll();
+            }
+          }
+        ]);
+      }
+    }
+
+    function confirmClearDay() {
+      const d = state.selectedDate || getTodayISO();
+      const backup = [...getActiveLogs()];
+      if (backup.length === 0) return;
+
+      showToast(`Clear all ${backup.length} logged items for ${d}?`, [
+        {
+          label: 'Clear',
+          danger: true,
+          onClick: () => {
+            state.logsByDate[d] = [];
+            saveState();
+            renderAll();
+            showToast('Day cleared', [
+              {
+                label: 'Undo',
+                onClick: () => {
+                  state.logsByDate[d] = backup;
+                  saveState();
+                  renderAll();
+                }
+              }
+            ]);
+          }
+        }
+      ]);
+    }
+
+    /*************************************************************************
+     * TARGETS, SCALE WEIGHT & EMA TREND WEIGHT CALCULATOR
+     *************************************************************************/
+    function saveWeighInAndTargets() {
+      const newScale = parseFloat(document.getElementById('input-scale-weight').value);
+      const newTdee = parseInt(document.getElementById('input-tdee').value, 10);
+      const newPro = parseFloat(document.getElementById('input-target-protein').value);
+      const newCal = parseInt(document.getElementById('input-target-calories').value, 10);
+      const newCarb = parseFloat(document.getElementById('input-target-carbs').value);
+      const newFat = parseFloat(document.getElementById('input-target-fat').value);
+      const newFib = parseFloat(document.getElementById('input-target-fiber').value);
+
+      if (!isNaN(newScale) && newScale > 0) {
+        const prevTrend = state.biometrics.trendWeight || newScale;
+        // MacroFactor-style exponential smoothing (alpha = 0.1)
+        const updatedTrend = Math.round((prevTrend + 0.1 * (newScale - prevTrend)) * 10) / 10;
+        state.biometrics.scaleWeight = Math.round(newScale * 10) / 10;
+        state.biometrics.trendWeight = updatedTrend;
+      }
+
+      if (!isNaN(newTdee) && newTdee > 500) state.biometrics.tdee = newTdee;
+      if (!isNaN(newPro) && newPro > 0) state.targets.protein = newPro;
+      if (!isNaN(newCal) && newCal > 500) state.targets.calories = newCal;
+      if (!isNaN(newCarb) && newCarb >= 0) state.targets.carbs = newCarb;
+      if (!isNaN(newFat) && newFat >= 0) state.targets.fat = newFat;
+      if (!isNaN(newFib) && newFib >= 0) state.targets.fiber = newFib;
+
+      saveState();
+      renderAll();
+      closeModal('modal-weighin');
+      showToast('Updated macro targets & EMA trend weight');
+    }
+
+    /*************************************************************************
+     * DATE NAVIGATION (VIEW & EDIT ANY DAY ON LAPTOP OR PHONE)
+     *************************************************************************/
+    function handleDateChange(newDate) {
+      if (!newDate) return;
+      state.selectedDate = newDate;
+      if (!state.logsByDate[newDate]) {
+        state.logsByDate[newDate] = [];
+      }
+      saveState();
+      renderAll();
+      if (state.config.airtablePat) {
+        pullFromAirtable(true);
+        fetchPlannedDinnerForDate(newDate);
+      }
+    }
+
+    function shiftSelectedDate(deltaDays) {
+      const base = new Date(`${state.selectedDate}T12:00:00`);
+      base.setDate(base.getDate() + deltaDays);
+      const nextISO = base.toISOString().split('T')[0];
+      handleDateChange(nextISO);
+    }
+
+    function jumpToToday() {
+      handleDateChange(getTodayISO());
+    }
+
+    /*************************************************************************
+     * MEAL PLANNER INTEGRATION (tblloeN2TQ2f1AwsG) & AUTO-DINNER LOGGING
+     *************************************************************************/
+    function toggleAutoLogDinner(enabled) {
+      state.config.autoLogDinner = Boolean(enabled);
+      const inlineEl = document.getElementById('toggle-auto-dinner-inline');
+      const cfgEl = document.getElementById('cfg-auto-log-dinner');
+      if (inlineEl) inlineEl.checked = state.config.autoLogDinner;
+      if (cfgEl) cfgEl.checked = state.config.autoLogDinner;
+      saveState();
+      renderPlannedDinnerBanner();
+
+      if (state.config.autoLogDinner && activePlannedDinner) {
+        logPlannedDinner(true);
+      } else {
+        showToast(state.config.autoLogDinner ? 'Auto-log planned dinners enabled' : 'Auto-log planned dinners paused');
+      }
+    }
+
+    function parseRangeMidpoint(rawNumStr) {
+      if (!rawNumStr) return null;
+      const cleaned = String(rawNumStr).replace(/,/g, '').trim();
+      const parts = cleaned.split(/[-–—]/).map(p => parseFloat(p.trim())).filter(n => !isNaN(n));
+      if (parts.length === 0) return null;
+      if (parts.length === 1) return parts[0];
+      return (parts[0] + parts[1]) / 2;
+    }
+
+    async function extractRecipeMacros(name, recipeText) {
+      const text = String(recipeText || '');
+      const calMatch = text.match(/~?\s*(\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)\s*(?:kcal|calories|cals)\b/i);
+      const proMatch = text.match(/~?\s*(\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)\s*g?\s*(?:protein|prot)\b/i)
+        || text.match(/\bprotein\s*[:=]?\s*~?\s*(\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)\s*g?\b/i);
+      const carbMatch = text.match(/~?\s*(\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)\s*g?\s*(?:carbs?|carbohydrates?)\b/i);
+      const fatMatch = text.match(/~?\s*(\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)\s*g?\s*(?:fat|fats)\b/i);
+      const fibMatch = text.match(/~?\s*(\d+(?:\.\d+)?(?:\s*[-–—]\s*\d+(?:\.\d+)?)?)\s*g?\s*(?:fiber|fib)\b/i);
+
+      const cal = parseRangeMidpoint(calMatch?.[1]);
+      const pro = parseRangeMidpoint(proMatch?.[1]);
+      const carb = parseRangeMidpoint(carbMatch?.[1]);
+      const fat = parseRangeMidpoint(fatMatch?.[1]);
+      const fib = parseRangeMidpoint(fibMatch?.[1]);
+
+      if (cal !== null && pro !== null) {
+        return {
+          calories: Math.round(cal),
+          protein: Math.round(pro * 10) / 10,
+          carbs: Math.round((carb !== null ? carb : 35) * 10) / 10,
+          fat: Math.round((fat !== null ? fat : 14) * 10) / 10,
+          fiber: Math.round((fib !== null ? fib : 5) * 10) / 10,
+          source: 'Meal Planner'
+        };
+      }
+
+      const apiKey = (state.config.geminiApiKey || '').trim();
+      if (apiKey && (name || text)) {
+        try {
+          const parsed = await parseWithGemini(
+            `Single adult body-recomposition dinner serving (~40-45g protein target) for "${name}". Recipe details: ${text.slice(0, 900)}`,
+            null
+          );
+          if (parsed && parsed.length > 0) {
+            const sum = parsed.reduce((a, i) => ({
+              calories: a.calories + i.calories,
+              protein: a.protein + i.protein,
+              carbs: a.carbs + i.carbs,
+              fat: a.fat + i.fat,
+              fiber: a.fiber + i.fiber
+            }), { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+            return {
+              calories: Math.round(sum.calories),
+              protein: Math.round(sum.protein * 10) / 10,
+              carbs: Math.round(sum.carbs * 10) / 10,
+              fat: Math.round(sum.fat * 10) / 10,
+              fiber: Math.round(sum.fiber * 10) / 10,
+              source: 'Gemini Meal Plan'
+            };
+          }
+        } catch (err) {
+          console.warn('Gemini recipe macro estimation failed, using recomp default:', err);
+        }
+      }
+
+      return {
+        calories: 440,
+        protein: pro !== null ? Math.round(pro * 10) / 10 : 42,
+        carbs: carb !== null ? Math.round(carb * 10) / 10 : 36,
+        fat: fat !== null ? Math.round(fat * 10) / 10 : 13,
+        fiber: fib !== null ? Math.round(fib * 10) / 10 : 5,
+        source: 'Recomp Default'
+      };
+    }
+
+    async function fetchPlannedDinnerForDate(targetDate) {
+      const pat = (state.config.airtablePat || '').trim();
+      if (!pat) {
+        activePlannedDinner = null;
+        renderPlannedDinnerBanner();
+        return;
+      }
+
+      const baseId = state.config.airtableBaseId || DEFAULT_BASE_ID;
+      const plannerTableId = state.config.mealPlannerTableId || MEAL_PLANNER_TABLE_ID;
+      const baseUrl = `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(plannerTableId)}`;
+
+      try {
+        const formula = encodeURIComponent(
+          `AND({Date Planned}!='', DATETIME_DIFF({Date Planned}, '${targetDate}', 'days') >= 0, DATETIME_DIFF({Date Planned}, '${targetDate}', 'days') <= 7)`
+        );
+        const sortParam = encodeURIComponent('Date Planned');
+        const res = await fetch(`${baseUrl}?filterByFormula=${formula}&sort[0][field]=${sortParam}&sort[0][direction]=asc&maxRecords=25`, {
+          headers: { Authorization: `Bearer ${pat}` }
+        });
+
+        if (!res.ok) throw new Error(`Meal Planner HTTP ${res.status}`);
+        const data = await res.json();
+        const records = data.records || [];
+
+        weeklyMenuItems = records.map(r => {
+          const f = r.fields || {};
+          const rawDate = f['Date Planned'] ? String(f['Date Planned']).split('T')[0] : '';
+          const mealTypes = Array.isArray(f['Meal Type']) ? f['Meal Type'] : (f['Meal Type'] ? [String(f['Meal Type'])] : []);
+          return {
+            recordId: r.id,
+            name: f['Name'] || 'Planned Meal',
+            datePlanned: rawDate,
+            recipe: f['Recipe'] || '',
+            mealNotes: f['Meal Notes'] || '',
+            sourceUrl: f['Source URL'] || '',
+            mealType: mealTypes
+          };
+        });
+
+        const sameDayMeals = weeklyMenuItems.filter(m => m.datePlanned === targetDate);
+        const chosen = sameDayMeals.find(m => m.mealType.some(t => /dinner/i.test(t))) || sameDayMeals[0] || null;
+
+        if (chosen) {
+          const macros = await extractRecipeMacros(chosen.name, chosen.recipe);
+          activePlannedDinner = { ...chosen, macros };
+        } else {
+          activePlannedDinner = null;
+        }
+
+        renderPlannedDinnerBanner();
+
+        if (state.config.autoLogDinner && activePlannedDinner) {
+          const alreadyTrackedKey = state.autoLoggedDinnerDates?.[targetDate];
+          const logs = getActiveLogs();
+          const alreadyInLog = logs.some(l => l.plannerRecordId === activePlannedDinner.recordId);
+          if (alreadyTrackedKey !== activePlannedDinner.recordId && !alreadyInLog) {
+            await logPlannedDinner(true);
+          }
+        }
+      } catch (err) {
+        console.error('Meal Planner fetch failed:', err);
+        activePlannedDinner = null;
+        renderPlannedDinnerBanner();
+      }
+    }
+
+    function isPlannedDinnerLogged() {
+      if (!activePlannedDinner) return false;
+      const logs = getActiveLogs();
+      return logs.some(
+        l => l.plannerRecordId === activePlannedDinner.recordId ||
+          l.name.toLowerCase().includes(activePlannedDinner.name.toLowerCase())
+      );
+    }
+
+    async function logPlannedDinner(isAuto = false) {
+      if (!activePlannedDinner) {
+        if (!state.config.airtablePat) {
+          openModal('modal-settings');
+          showToast('Add your Airtable PAT in Settings (⚙️) to sync Meal Planner');
+        } else {
+          showToast('No dinner scheduled for this date in Meal Planner');
+        }
+        return;
+      }
+
+      if (isPlannedDinnerLogged()) {
+        if (!isAuto) showToast(`"${activePlannedDinner.name}" is already logged!`);
+        return;
+      }
+
+      const targetDate = state.selectedDate || getTodayISO();
+      const m = activePlannedDinner.macros;
+
+      getActiveLogs().unshift({
+        id: `log-${Date.now()}`,
+        plannerRecordId: activePlannedDinner.recordId,
+        time: formatTimeNow(),
+        name: `🍽️ ${activePlannedDinner.name}`,
+        calories: m.calories,
+        protein: m.protein,
+        carbs: m.carbs,
+        fat: m.fat,
+        fiber: m.fiber,
+        source: isAuto ? 'Auto Dinner' : 'Meal Planner'
+      });
+
+      if (!state.autoLoggedDinnerDates) state.autoLoggedDinnerDates = {};
+      state.autoLoggedDinnerDates[targetDate] = activePlannedDinner.recordId;
+
+      saveState();
+      renderAll();
+      showToast(
+        isAuto
+          ? `Auto-logged dinner: ${activePlannedDinner.name} (+${m.protein}g P)`
+          : `Logged dinner: ${activePlannedDinner.name} (+${m.protein}g P)`
+      );
+
+      if (isAuto && state.config.airtablePat) {
+        await syncToAirtable();
+      }
+    }
+
+    function renderPlannedDinnerBanner() {
+      const eyebrowEl = document.getElementById('dinner-card-eyebrow');
+      const autoBadgeEl = document.getElementById('dinner-auto-badge');
+      const titleEl = document.getElementById('dinner-card-title');
+      const macrosEl = document.getElementById('dinner-card-macros');
+      const viewRecipeBtn = document.getElementById('btn-view-recipe');
+      const logBtn = document.getElementById('btn-log-planned-dinner');
+      const inlineToggle = document.getElementById('toggle-auto-dinner-inline');
+
+      if (!titleEl) return;
+      if (inlineToggle) inlineToggle.checked = Boolean(state.config.autoLogDinner);
+      if (autoBadgeEl) autoBadgeEl.classList.toggle('hidden', !state.config.autoLogDinner);
+
+      const isToday = (state.selectedDate || getTodayISO()) === getTodayISO();
+      if (eyebrowEl) eyebrowEl.textContent = isToday ? "Tonight's Planned Dinner" : 'Planned Dinner';
+
+      if (!state.config.airtablePat) {
+        titleEl.textContent = 'Connect Airtable to auto-load dinners';
+        macrosEl.textContent = 'Add Airtable PAT in Settings (⚙️) to sync Meal Planner';
+        if (viewRecipeBtn) viewRecipeBtn.classList.add('hidden');
+        if (logBtn) {
+          logBtn.textContent = 'Connect';
+          logBtn.className = 'px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-zinc-950 font-bold text-xs shadow transition whitespace-nowrap';
+        }
+        return;
+      }
+
+      if (!activePlannedDinner) {
+        titleEl.textContent = 'No dinner planned for this date';
+        macrosEl.textContent = 'Tap 📅 Week to view upcoming dinners in Meal Planner';
+        if (viewRecipeBtn) viewRecipeBtn.classList.add('hidden');
+        if (logBtn) {
+          logBtn.textContent = '+ Log Dinner';
+          logBtn.className = 'px-3 py-1.5 rounded-xl bg-surface-850 text-zinc-500 border border-zinc-800 font-bold text-xs cursor-not-allowed whitespace-nowrap';
+        }
+        return;
+      }
+
+      const m = activePlannedDinner.macros;
+      const logged = isPlannedDinnerLogged();
+      titleEl.textContent = activePlannedDinner.name;
+      macrosEl.innerHTML = `<span class="text-emerald-400 font-bold">${m.protein}g P</span> · <span class="text-amber-300">${m.calories} kcal</span> · ${m.carbs}C / ${m.fat}F`;
+
+      if (viewRecipeBtn) viewRecipeBtn.classList.remove('hidden');
+      if (logBtn) {
+        if (logged) {
+          logBtn.textContent = '✓ Logged';
+          logBtn.className = 'px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs transition whitespace-nowrap';
+        } else {
+          logBtn.textContent = '+ Log Dinner';
+          logBtn.className = 'px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-zinc-950 font-bold text-xs shadow transition whitespace-nowrap';
+        }
+      }
+    }
+
+    function openRecipeModal() {
+      if (!activePlannedDinner) return;
+      const m = activePlannedDinner.macros;
+      document.getElementById('recipe-modal-title').textContent = activePlannedDinner.name;
+      document.getElementById('recipe-modal-macros').innerHTML = `
+        <span class="text-emerald-300 font-bold">${m.protein}g Protein</span>
+        <span class="text-amber-300">${m.calories} kcal</span>
+        <span class="text-zinc-300">${m.carbs}C · ${m.fat}F · ${m.fiber}Fib</span>
+      `;
+
+      const notesWrap = document.getElementById('recipe-modal-notes-wrap');
+      const notesEl = document.getElementById('recipe-modal-notes');
+      if (activePlannedDinner.mealNotes) {
+        notesEl.textContent = activePlannedDinner.mealNotes;
+        notesWrap.classList.remove('hidden');
+      } else {
+        notesWrap.classList.add('hidden');
+      }
+
+      document.getElementById('recipe-modal-body').textContent =
+        activePlannedDinner.recipe || 'No detailed ingredients saved in Airtable for this meal.';
+
+      const linkEl = document.getElementById('recipe-modal-link');
+      if (activePlannedDinner.sourceUrl) {
+        linkEl.href = activePlannedDinner.sourceUrl;
+        linkEl.classList.remove('hidden');
+      } else {
+        linkEl.classList.add('hidden');
+      }
+
+      openModal('modal-recipe');
+    }
+
+    function openWeeklyMenuModal() {
+      const listEl = document.getElementById('weekly-menu-list');
+      if (!state.config.airtablePat) {
+        listEl.innerHTML = `
+          <div class="rounded-xl bg-surface-850 border border-zinc-800 p-4 text-center space-y-2">
+            <p class="text-xs text-zinc-300">Connect your Airtable PAT in Settings to view your 7-day Meal Planner schedule.</p>
+            <button onclick="closeModal('modal-weekly-menu'); openModal('modal-settings');"
+              class="px-3 py-1.5 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs">Open Settings</button>
+          </div>
+        `;
+        openModal('modal-weekly-menu');
+        return;
+      }
+
+      if (!weeklyMenuItems || weeklyMenuItems.length === 0) {
+        listEl.innerHTML = `
+          <div class="rounded-xl bg-surface-850 border border-zinc-800 p-4 text-center text-xs text-zinc-400">
+            No meals scheduled in the next 7 days in Airtable Meal Planner.
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = weeklyMenuItems.map(item => {
+          const dObj = new Date(`${item.datePlanned}T12:00:00`);
+          const dayLabel = isNaN(dObj.getTime())
+            ? item.datePlanned
+            : dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+          const isSelected = item.datePlanned === state.selectedDate;
+          return `
+            <div onclick="closeModal('modal-weekly-menu'); handleDateChange('${item.datePlanned}');"
+              class="cursor-pointer rounded-xl bg-surface-850 hover:bg-surface-800 border ${isSelected ? 'border-sky-500/50' : 'border-zinc-800'} p-3 flex items-center justify-between gap-2 transition">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-mono font-bold text-sky-400">${escapeHtml(dayLabel)}</span>
+                  ${item.mealType.length ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400">${escapeHtml(item.mealType.join(', '))}</span>` : ''}
+                </div>
+                <div class="text-xs font-bold text-white truncate mt-0.5">${escapeHtml(item.name)}</div>
+              </div>
+              <span class="text-xs text-zinc-400 flex-shrink-0">→</span>
+            </div>
+          `;
+        }).join('');
+      }
+      openModal('modal-weekly-menu');
+    }
+
+    /*************************************************************************
+     * TWO-WAY AIRTABLE REST API SYNC (PULL & PUSH) + CROSS-DEVICE URL
+     *************************************************************************/
+    function saveSettings() {
+      state.config.airtableBaseId = document.getElementById('cfg-airtable-base').value.trim() || DEFAULT_BASE_ID;
+      state.config.airtableTableId = document.getElementById('cfg-airtable-table').value.trim() || NUTRITION_TABLE_ID;
+      state.config.mealPlannerTableId = document.getElementById('cfg-meal-planner-table').value.trim() || MEAL_PLANNER_TABLE_ID;
+      state.config.airtablePat = document.getElementById('cfg-airtable-pat').value.trim();
+      state.config.geminiApiKey = document.getElementById('cfg-gemini-key').value.trim();
+      state.config.autoLogDinner = Boolean(document.getElementById('cfg-auto-log-dinner').checked);
+
+      saveState();
+      renderAll();
+      showToast('Saved Airtable & Gemini credentials');
+      if (state.config.airtablePat) {
+        pullFromAirtable(true);
+        fetchPlannedDinnerForDate(state.selectedDate || getTodayISO());
+      }
+    }
+
+    function copySetupLink() {
+      const payload = {
+        b: state.config.airtableBaseId,
+        t: state.config.airtableTableId,
+        m: state.config.mealPlannerTableId || MEAL_PLANNER_TABLE_ID,
+        p: state.config.airtablePat,
+        g: state.config.geminiApiKey,
+        a: Boolean(state.config.autoLogDinner),
+        tg: state.targets
+      };
+      const encoded = btoa(encodeURIComponent(JSON.stringify(payload)));
+      const url = `${window.location.origin}${window.location.pathname}#setup=${encoded}`;
+
+      const textarea = document.createElement('textarea');
+      textarea.value = url;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Copied 1-Click Setup URL — open on your other device to sync keys');
+    }
+
+    function applySetupHashIfPresent() {
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#setup=')) return;
+      try {
+        const raw = decodeURIComponent(atob(hash.slice(7)));
+        const data = JSON.parse(raw);
+        if (data.b) state.config.airtableBaseId = data.b;
+        if (data.t) state.config.airtableTableId = data.t;
+        if (data.m) state.config.mealPlannerTableId = data.m;
+        if (data.p) state.config.airtablePat = data.p;
+        if (data.g) state.config.geminiApiKey = data.g;
+        if (typeof data.a === 'boolean') state.config.autoLogDinner = data.a;
+        if (data.tg) state.targets = { ...state.targets, ...data.tg };
+        saveState();
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        showToast('Imported Airtable & Gemini setup from link!');
+      } catch (e) {
+        console.error('Setup hash parse failed:', e);
+      }
+    }
+
+    function parseNotesIntoItems(notesStr) {
+      if (!notesStr || notesStr === 'Logged via MacroPulse AI') return [];
+      return notesStr.split(';').map((chunk, idx) => {
+        const trimmed = chunk.trim();
+        if (!trimmed) return null;
+        const fullMatch = trimmed.match(/^(.*?)\s*\((\d+(?:\.\d+)?)\s*kcal,\s*(\d+(?:\.\d+)?)g\s*P(?:,\s*(\d+(?:\.\d+)?)C\/(\d+(?:\.\d+)?)F\/(\d+(?:\.\d+)?)Fib)?\)$/i);
+        if (fullMatch) {
+          return {
+            id: `at-${Date.now()}-${idx}`,
+            time: 'Synced',
+            name: fullMatch[1].trim(),
+            calories: Math.round(parseFloat(fullMatch[2]) || 0),
+            protein: Math.round((parseFloat(fullMatch[3]) || 0) * 10) / 10,
+            carbs: Math.round((parseFloat(fullMatch[4]) || 0) * 10) / 10,
+            fat: Math.round((parseFloat(fullMatch[5]) || 0) * 10) / 10,
+            fiber: Math.round((parseFloat(fullMatch[6]) || 0) * 10) / 10,
+            source: 'Airtable'
+          };
+        }
+        return {
+          id: `at-${Date.now()}-${idx}`,
+          time: 'Synced',
+          name: trimmed,
+          calories: 0,
+          protein: 0,
+          carbs: 0,
+          fat: 0,
+          fiber: 0,
+          source: 'Airtable'
+        };
+      }).filter(Boolean);
+    }
+
+    async function pullFromAirtable(silent = false) {
+      const pat = (state.config.airtablePat || '').trim();
+      if (!pat) {
+        if (!silent) {
+          openModal('modal-settings');
+          showToast('Add your Airtable PAT in Settings to pull records');
+        }
+        return;
+      }
+
+      const pullIcon = document.getElementById('pull-icon');
+      if (pullIcon) pullIcon.classList.add('animate-spin');
+
+      const targetDate = state.selectedDate || getTodayISO();
+      const baseId = state.config.airtableBaseId || DEFAULT_BASE_ID;
+      const tableId = state.config.airtableTableId || NUTRITION_TABLE_ID;
+      const baseUrl = `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(tableId)}`;
+
+      try {
+        const filterFormula = encodeURIComponent(`DATESTR({Date})='${targetDate}'`);
+        const res = await fetch(`${baseUrl}?filterByFormula=${filterFormula}&maxRecords=1`, {
+          headers: { Authorization: `Bearer ${pat}` }
+        });
+
+        if (!res.ok) throw new Error(`Airtable Pull HTTP ${res.status}`);
+        const data = await res.json();
+        const rec = data.records && data.records[0];
+
+        if (rec && rec.fields) {
+          const f = rec.fields;
+          if (typeof f['Scale Weight'] === 'number') state.biometrics.scaleWeight = f['Scale Weight'];
+          if (typeof f['Trend Weight'] === 'number') state.biometrics.trendWeight = f['Trend Weight'];
+          if (typeof f['Estimated Expenditure (TDEE)'] === 'number') state.biometrics.tdee = f['Estimated Expenditure (TDEE)'];
+
+          const parsedItems = parseNotesIntoItems(f['Notes / Biofeedback']);
+          if (parsedItems.length > 0) {
+            state.logsByDate[targetDate] = parsedItems;
+          } else if (typeof f['Calories'] === 'number' || typeof f['Protein (g)'] === 'number') {
+            state.logsByDate[targetDate] = [{
+              id: `at-summary-${Date.now()}`,
+              time: 'Synced',
+              name: 'Airtable Daily Summary',
+              calories: Math.round(f['Calories'] || 0),
+              protein: Math.round((f['Protein (g)'] || 0) * 10) / 10,
+              carbs: Math.round((f['Carbs (g)'] || 0) * 10) / 10,
+              fat: Math.round((f['Fat (g)'] || 0) * 10) / 10,
+              fiber: Math.round((f['Fiber (g)'] || 0) * 10) / 10,
+              source: 'Airtable'
+            }];
+          }
+
+          state.lastSyncedAt = formatTimeNow();
+          saveState();
+          renderAll();
+          if (!silent) showToast(`Pulled ${targetDate} from Airtable`);
+        } else if (!silent) {
+          showToast(`No Airtable row yet for ${targetDate}`);
+        }
+      } catch (err) {
+        console.error(err);
+        if (!silent) showToast(`Pull error: ${err.message}`);
+      } finally {
+        if (pullIcon) pullIcon.classList.remove('animate-spin');
+      }
+    }
+
+    async function syncToAirtable() {
+      const pat = (state.config.airtablePat || '').trim();
+      if (!pat) {
+        openModal('modal-settings');
+        showToast('Paste your Airtable PAT to sync with Daily Nutrition & Trends');
+        return;
+      }
+
+      const syncLabel = document.getElementById('sync-btn-label');
+      const syncDot = document.getElementById('sync-status-dot');
+      syncLabel.textContent = 'Syncing...';
+      syncDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+
+      const totals = computeDailyTotals();
+      const targetDate = state.selectedDate || getTodayISO();
+      const baseId = state.config.airtableBaseId || DEFAULT_BASE_ID;
+      const tableId = state.config.airtableTableId || NUTRITION_TABLE_ID;
+      const baseUrl = `https://api.airtable.com/v0/${encodeURIComponent(baseId)}/${encodeURIComponent(tableId)}`;
+
+      const notesSummary = getActiveLogs()
+        .map(l => `${l.name} (${Math.round(l.calories)} kcal, ${Math.round(l.protein * 10) / 10}g P, ${Math.round(l.carbs * 10) / 10}C/${Math.round(l.fat * 10) / 10}F/${Math.round(l.fiber * 10) / 10}Fib)`)
+        .join('; ');
+
+      const fieldsPayload = {
+        'Date': targetDate,
+        'Scale Weight': state.biometrics.scaleWeight,
+        'Trend Weight': state.biometrics.trendWeight,
+        'Calories': Math.round(totals.calories),
+        'Protein (g)': Math.round(totals.protein * 10) / 10,
+        'Carbs (g)': Math.round(totals.carbs * 10) / 10,
+        'Fat (g)': Math.round(totals.fat * 10) / 10,
+        'Fiber (g)': Math.round(totals.fiber * 10) / 10,
+        'Estimated Expenditure (TDEE)': state.biometrics.tdee,
+        'Notes / Biofeedback': notesSummary || 'Logged via MacroPulse AI'
+      };
+
+      try {
+        const filterFormula = encodeURIComponent(`DATESTR({Date})='${targetDate}'`);
+        const searchRes = await fetch(`${baseUrl}?filterByFormula=${filterFormula}&maxRecords=1`, {
+          headers: { Authorization: `Bearer ${pat}` }
+        });
+
+        if (!searchRes.ok) {
+          throw new Error(`Airtable lookup failed (${searchRes.status})`);
+        }
+
+        const searchData = await searchRes.json();
+        const existingRecord = searchData.records && searchData.records[0];
+
+        if (existingRecord) {
+          const patchRes = await fetch(`${baseUrl}/${existingRecord.id}`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${pat}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ fields: fieldsPayload })
+          });
+          if (!patchRes.ok) throw new Error(`Airtable PATCH failed (${patchRes.status})`);
+        } else {
+          const postRes = await fetch(baseUrl, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${pat}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ records: [{ fields: fieldsPayload }] })
+          });
+          if (!postRes.ok) throw new Error(`Airtable POST failed (${postRes.status})`);
+        }
+
+        state.lastSyncedAt = formatTimeNow();
+        saveState();
+        renderAll();
+        showToast(`Pushed ${targetDate} (${Math.round(totals.protein)}g P / ${Math.round(totals.calories)} kcal) to Airtable`);
+      } catch (err) {
+        console.error(err);
+        syncDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        syncLabel.textContent = 'Retry';
+        showToast(`Sync error: ${err.message}`);
+      }
+    }
+
+    /*************************************************************************
+     * VOICE DICTATION (WEB SPEECH API)
+     *************************************************************************/
+    function startVoiceDictation(targetInputId = 'quick-log-input') {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('Use your keyboard mic button for voice input.');
+        document.getElementById(targetInputId)?.focus();
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'en-US';
+      recognition.interimResults = false;
+      const micBtn = document.getElementById('btn-voice');
+      if (micBtn) micBtn.classList.add('text-rose-400', 'animate-pulse');
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        const inputEl = document.getElementById(targetInputId);
+        if (inputEl) {
+          inputEl.value = inputEl.value ? `${inputEl.value}, ${transcript}` : transcript;
+        }
+        if (micBtn) micBtn.classList.remove('text-rose-400', 'animate-pulse');
+      };
+
+      recognition.onerror = () => {
+        if (micBtn) micBtn.classList.remove('text-rose-400', 'animate-pulse');
+        showToast('Voice capture stopped.');
+      };
+
+      recognition.onend = () => {
+        if (micBtn) micBtn.classList.remove('text-rose-400', 'animate-pulse');
+      };
+
+      recognition.start();
+    }
+
+    /*************************************************************************
+     * 7-DAY TREND CHART (RESPONSIVE HTML5 CANVAS)
+     *************************************************************************/
+    function setChartMode(mode) {
+      chartMode = mode;
+      const btnMacros = document.getElementById('tab-chart-macros');
+      const btnWeight = document.getElementById('tab-chart-weight');
+      const subtitle = document.getElementById('chart-subtitle');
+
+      if (mode === 'macros') {
+        btnMacros.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 transition';
+        btnWeight.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-zinc-200 transition';
+        subtitle.textContent = `Protein (g) vs. ${state.targets.protein}g Target`;
+      } else {
+        btnWeight.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/20 text-sky-300 transition';
+        btnMacros.className = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-zinc-400 hover:text-zinc-200 transition';
+        subtitle.textContent = 'Scale Weight vs. Smoothed EMA Trend';
+      }
+      drawTrendChart();
+    }
+
+    function drawTrendChart() {
+      const canvas = document.getElementById('trendChart');
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      const dpr = window.devicePixelRatio || 1;
+      const width = parent.clientWidth - 16;
+      const height = parent.clientHeight - 16;
+      if (width <= 0 || height <= 0) return;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const totals = computeDailyTotals();
+      const data = [...state.history];
+      data[data.length - 1] = {
+        ...data[data.length - 1],
+        protein: Math.round(totals.protein),
+        calories: Math.round(totals.calories),
+        scale: state.biometrics.scaleWeight,
+        trend: state.biometrics.trendWeight
+      };
+
+      const padLeft = 28;
+      const padRight = 14;
+      const padTop = 18;
+      const padBottom = 22;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      if (chartMode === 'macros') {
+        const targetP = state.targets.protein;
+        const maxVal = Math.max(targetP * 1.2, ...data.map(d => d.protein), 150);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1;
+        [0, 0.5, 1].forEach(ratio => {
+          const y = padTop + plotH * (1 - ratio);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(width - padRight, y);
+          ctx.stroke();
+        });
+
+        const targetY = padTop + plotH * (1 - targetP / maxVal);
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(padLeft, targetY);
+        ctx.lineTo(width - padRight, targetY);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#34d399';
+        ctx.font = '600 9px JetBrains Mono, monospace';
+        ctx.fillText(`${targetP}g`, 2, targetY + 3);
+
+        const slotW = plotW / data.length;
+        const barW = Math.min(22, slotW * 0.52);
+
+        data.forEach((d, i) => {
+          const x = padLeft + i * slotW + (slotW - barW) / 2;
+          const barH = Math.max(4, (d.protein / maxVal) * plotH);
+          const y = padTop + plotH - barH;
+
+          const hitGoal = d.protein >= targetP * 0.95;
+          ctx.fillStyle = i === data.length - 1
+            ? '#10b981'
+            : (hitGoal ? 'rgba(16, 185, 129, 0.7)' : 'rgba(56, 189, 248, 0.55)');
+
+          ctx.beginPath();
+          ctx.roundRect(x, y, barW, barH, [5, 5, 2, 2]);
+          ctx.fill();
+
+          ctx.fillStyle = '#d4d4d8';
+          ctx.font = '600 9px JetBrains Mono, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${d.protein}`, x + barW / 2, y - 4);
+
+          ctx.fillStyle = i === data.length - 1 ? '#34d399' : '#71717a';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.fillText(d.day, x + barW / 2, height - 5);
+        });
+      } else {
+        const allWeights = data.flatMap(d => [d.scale, d.trend]);
+        const minW = Math.floor(Math.min(...allWeights) - 0.6);
+        const maxW = Math.ceil(Math.max(...allWeights) + 0.6);
+        const range = Math.max(1.5, maxW - minW);
+
+        ctx.fillStyle = '#71717a';
+        ctx.font = '600 9px JetBrains Mono, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${maxW.toFixed(0)}`, 2, padTop + 4);
+        ctx.fillText(`${minW.toFixed(0)}`, 2, padTop + plotH);
+
+        const stepX = plotW / Math.max(1, data.length - 1);
+        const getY = (val) => padTop + plotH * (1 - (val - minW) / range);
+
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = '#71717a';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        data.forEach((d, i) => {
+          const x = padLeft + i * stepX;
+          const y = getY(d.scale);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        data.forEach((d, i) => {
+          const x = padLeft + i * stepX;
+          const y = getY(d.trend);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        data.forEach((d, i) => {
+          const x = padLeft + i * stepX;
+          const yTrend = getY(d.trend);
+          const yScale = getY(d.scale);
+
+          ctx.fillStyle = '#a1a1aa';
+          ctx.beginPath();
+          ctx.arc(x, yScale, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(x, yTrend, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = i === data.length - 1 ? '#38bdf8' : '#71717a';
+          ctx.font = '600 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(d.day, x, height - 5);
+        });
+      }
+    }
+
+    /*************************************************************************
+     * UI RENDERING & MODALS
+     *************************************************************************/
+    function renderAll() {
+      const totals = computeDailyTotals();
+      const t = state.targets;
+      const activeDate = state.selectedDate || getTodayISO();
+      const isToday = activeDate === getTodayISO();
+
+      const datePicker = document.getElementById('active-date-picker');
+      if (datePicker) datePicker.value = activeDate;
+      const jumpBtn = document.getElementById('btn-jump-today');
+      if (jumpBtn) jumpBtn.classList.toggle('hidden', isToday);
+
+      const dateObj = new Date(`${activeDate}T12:00:00`);
+      const formattedLabel = dateObj.toLocaleDateString('en-US', {
+        weekday: 'short', month: 'short', day: 'numeric'
+      });
+      document.getElementById('header-date').textContent = isToday ? `Today · ${formattedLabel}` : formattedLabel;
+      document.getElementById('food-log-heading').textContent = isToday ? "Today's Food Log" : `Food Log · ${formattedLabel}`;
+
+      // Sync pill status
+      const syncDot = document.getElementById('sync-status-dot');
+      const syncLabel = document.getElementById('sync-btn-label');
+      if (state.config.airtablePat) {
+        syncDot.className = 'w-2 h-2 rounded-full bg-emerald-400 sync-pulse';
+        syncLabel.textContent = state.lastSyncedAt ? `Synced ${state.lastSyncedAt}` : 'Sync';
+      } else {
+        syncDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        syncLabel.textContent = 'Sync';
+      }
+
+      // Parser mode indicators
+      const parserLabel = state.config.geminiApiKey ? 'Gemini 2.5 Live' : 'Smart Parser';
+      document.getElementById('parser-mode-pill').textContent = parserLabel;
+      const desktopParserPill = document.getElementById('desktop-parser-pill');
+      if (desktopParserPill) desktopParserPill.textContent = parserLabel;
+
+      // Hero Protein Card
+      const proRounded = Math.round(totals.protein);
+      const proLeft = Math.max(0, t.protein - proRounded);
+      const proPct = Math.min(100, Math.round((totals.protein / Math.max(1, t.protein)) * 100));
+      document.getElementById('val-protein').textContent = proRounded;
+      document.getElementById('target-protein-label').textContent = `/ ${t.protein}g`;
+      document.getElementById('protein-pct-badge').textContent = `${proPct}%`;
+      document.getElementById('protein-remaining-badge').textContent = proLeft === 0 ? 'Goal Hit! 🎯' : `${proLeft}g left`;
+      document.getElementById('bar-protein').style.width = `${proPct}%`;
+
+      // 2x2 Macro Cards
+      const calRounded = Math.round(totals.calories);
+      const calLeft = Math.max(0, t.calories - calRounded);
+      const calPct = Math.min(100, Math.round((totals.calories / Math.max(1, t.calories)) * 100));
+      document.getElementById('val-calories').textContent = calRounded.toLocaleString();
+      document.getElementById('target-cal-label').textContent = `/ ${t.calories.toLocaleString()}`;
+      document.getElementById('cal-remaining-badge').textContent = `${calLeft.toLocaleString()} left`;
+      document.getElementById('bar-calories').style.width = `${calPct}%`;
+
+      const carbsRounded = Math.round(totals.carbs);
+      document.getElementById('val-carbs').textContent = carbsRounded;
+      document.getElementById('target-carbs-label').textContent = `/ ${t.carbs}g`;
+      document.getElementById('carbs-remaining-badge').textContent = `${Math.max(0, t.carbs - carbsRounded)}g left`;
+      document.getElementById('bar-carbs').style.width = `${Math.min(100, (totals.carbs / Math.max(1, t.carbs)) * 100)}%`;
+
+      const fatRounded = Math.round(totals.fat);
+      document.getElementById('val-fat').textContent = fatRounded;
+      document.getElementById('target-fat-label').textContent = `/ ${t.fat}g`;
+      document.getElementById('fat-remaining-badge').textContent = `${Math.max(0, t.fat - fatRounded)}g left`;
+      document.getElementById('bar-fat').style.width = `${Math.min(100, (totals.fat / Math.max(1, t.fat)) * 100)}%`;
+
+      const fibRounded = Math.round(totals.fiber);
+      document.getElementById('val-fiber').textContent = fibRounded;
+      document.getElementById('target-fiber-label').textContent = `/ ${t.fiber}g`;
+      document.getElementById('fiber-remaining-badge').textContent = `${Math.max(0, t.fiber - fibRounded)}g left`;
+      document.getElementById('bar-fiber').style.width = `${Math.min(100, (totals.fiber / Math.max(1, t.fiber)) * 100)}%`;
+
+      // Biometrics strip
+      document.getElementById('val-scale-weight').textContent = state.biometrics.scaleWeight.toFixed(1);
+      document.getElementById('val-trend-weight').textContent = state.biometrics.trendWeight.toFixed(1);
+      document.getElementById('val-tdee').textContent = state.biometrics.tdee.toLocaleString();
+
+      // Smart Nudge bars (Mobile + Desktop)
+      let nudgeStr = '';
+      if (proLeft > 45) {
+        nudgeStr = `💡 ${proLeft}g protein left — try Protein Coffee (30g) or Greek yogurt (23g)`;
+      } else if (proLeft > 0) {
+        nudgeStr = `🔥 Only ${proLeft}g protein left to lock in today's recomp target!`;
+      } else {
+        nudgeStr = `✅ Protein target hit (${proRounded}g)! Keep calories near ${t.calories.toLocaleString()}.`;
+      }
+      document.getElementById('smart-nudge-text').textContent = nudgeStr;
+      const desktopNudge = document.getElementById('desktop-nudge-text');
+      if (desktopNudge) desktopNudge.textContent = nudgeStr;
+
+      // Render 1-Tap Staples
+      const staplesContainer = document.getElementById('staples-container');
+      staplesContainer.innerHTML = state.staples.map(st => `
+        <button onclick="logStaple('${st.id}')"
+          class="flex-shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-850 hover:bg-surface-800 active:scale-95 border border-zinc-800 hover:border-emerald-500/40 transition text-left">
+          <span class="text-base">${st.emoji}</span>
+          <div>
+            <div class="text-xs font-semibold text-zinc-100 whitespace-nowrap">${escapeHtml(st.name)}</div>
+            <div class="text-[10px] font-mono text-zinc-400">
+              <span class="text-emerald-400 font-bold">${st.protein}g P</span> · ${st.calories} kcal
+            </div>
+          </div>
+        </button>
+      `).join('');
+
+      // Render Responsive Food Log (Stacked Cards on Mobile <900px, Tabular Columns on Laptop 900px+)
+      const activeLogs = getActiveLogs();
+      const logList = document.getElementById('food-log-list');
+      document.getElementById('log-count-badge').textContent = `${activeLogs.length} item${activeLogs.length === 1 ? '' : 's'}`;
+
+      if (activeLogs.length === 0) {
+        logList.innerHTML = `
+          <div class="rounded-xl bg-surface-850/50 border border-dashed border-zinc-800 p-6 text-center space-y-1">
+            <p class="text-xs font-semibold text-zinc-300">Nothing logged yet for ${isToday ? 'today' : formattedLabel}</p>
+            <p class="text-[11px] text-zinc-500">Tap a 1-Tap Staple above, type/snap a meal, or click + Manual Entry.</p>
+          </div>
+        `;
+      } else {
+        logList.innerHTML = activeLogs.map(item => `
+          <div class="w-full max-w-full overflow-hidden rounded-2xl min-[900px]:rounded-xl bg-surface-850/90 hover:bg-surface-850 border border-zinc-800/90 p-3 min-[900px]:px-3 min-[900px]:py-2.5 flex min-[900px]:grid min-[900px]:grid-cols-12 items-start min-[900px]:items-center justify-between gap-2.5 min-[900px]:gap-2 animate-pop transition">
+            <!-- Mobile Stacked Food Card (<900px) & Desktop Name Column (>=900px) -->
+            <div onclick="openEditFoodModal('${item.id}')" class="cursor-pointer min-w-0 flex-1 min-[900px]:col-span-5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-left text-xs font-semibold text-zinc-100 hover:text-emerald-300 truncate transition">
+                  ${escapeHtml(item.name)}
+                </span>
+                <span class="min-[900px]:hidden flex-shrink-0 text-[10px] font-mono text-zinc-500">${escapeHtml(item.time || '')}</span>
+              </div>
+              <!-- Mobile Macro Pills (<900px) -->
+              <div class="flex min-[900px]:hidden flex-wrap items-center gap-1.5 text-[10px] font-mono mt-1.5">
+                <span class="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 font-bold">${item.protein}g P</span>
+                <span class="px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/20">${item.calories} kcal</span>
+                <span class="px-1.5 py-0.5 rounded-md bg-zinc-800/90 text-zinc-300">${item.carbs}C · ${item.fat}F · ${item.fiber}Fib</span>
+              </div>
+            </div>
+
+            <!-- Desktop Tabular Macro Columns (>=900px) -->
+            <div class="hidden min-[900px]:block col-span-1 text-right font-mono text-xs font-bold text-emerald-400">${item.protein}g</div>
+            <div class="hidden min-[900px]:block col-span-1 text-right font-mono text-xs text-amber-300">${item.calories}</div>
+            <div class="hidden min-[900px]:block col-span-1 text-right font-mono text-xs text-violet-300">${item.carbs}g</div>
+            <div class="hidden min-[900px]:block col-span-1 text-right font-mono text-xs text-rose-300">${item.fat}g</div>
+            <div class="hidden min-[900px]:block col-span-1 text-right font-mono text-xs text-teal-300">${item.fiber}g</div>
+
+            <!-- Edit / Duplicate / Delete Actions -->
+            <div class="flex-shrink-0 flex items-center justify-end gap-1 min-[900px]:col-span-2">
+              <button onclick="openEditFoodModal('${item.id}')" title="Edit macros"
+                class="p-2 rounded-lg text-zinc-400 hover:text-sky-400 hover:bg-zinc-800 active:scale-95 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+              </button>
+              <button onclick="duplicateLogItem('${item.id}')" title="Duplicate item"
+                class="hidden sm:inline-flex p-2 rounded-lg text-zinc-400 hover:text-emerald-400 hover:bg-zinc-800 active:scale-95 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+                </svg>
+              </button>
+              <button onclick="deleteLogItem('${item.id}')" title="Delete item"
+                class="p-2 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 active:scale-95 transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      if (chartMode === 'macros') {
+        document.getElementById('chart-subtitle').textContent = `Protein (g) vs. ${t.protein}g Target`;
+      }
+      renderPlannedDinnerBanner();
+      drawTrendChart();
+    }
+
+    function openModal(id) {
+      if (id === 'modal-weighin') {
+        document.getElementById('input-scale-weight').value = state.biometrics.scaleWeight;
+        document.getElementById('input-tdee').value = state.biometrics.tdee;
+        document.getElementById('input-target-protein').value = state.targets.protein;
+        document.getElementById('input-target-calories').value = state.targets.calories;
+        document.getElementById('input-target-carbs').value = state.targets.carbs;
+        document.getElementById('input-target-fat').value = state.targets.fat;
+        document.getElementById('input-target-fiber').value = state.targets.fiber;
+      } else if (id === 'modal-settings') {
+        document.getElementById('cfg-airtable-base').value = state.config.airtableBaseId || DEFAULT_BASE_ID;
+        document.getElementById('cfg-airtable-table').value = state.config.airtableTableId || NUTRITION_TABLE_ID;
+        document.getElementById('cfg-meal-planner-table').value = state.config.mealPlannerTableId || MEAL_PLANNER_TABLE_ID;
+        document.getElementById('cfg-airtable-pat').value = state.config.airtablePat || '';
+        document.getElementById('cfg-gemini-key').value = state.config.geminiApiKey || '';
+        document.getElementById('cfg-auto-log-dinner').checked = Boolean(state.config.autoLogDinner);
+      }
+      document.getElementById(id).classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function switchSettingsTab(tab) {
+      const keysPanel = document.getElementById('settings-panel-keys');
+      const codePanel = document.getElementById('settings-panel-code');
+      const btnKeys = document.getElementById('settings-tab-btn-keys');
+      const btnCode = document.getElementById('settings-tab-btn-code');
+
+      if (tab === 'keys') {
+        keysPanel.classList.remove('hidden');
+        codePanel.classList.add('hidden');
+        btnKeys.className = 'py-2 rounded-lg text-xs font-bold bg-zinc-800 text-white transition';
+        btnCode.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
+      } else {
+        keysPanel.classList.add('hidden');
+        codePanel.classList.remove('hidden');
+        btnCode.className = 'py-2 rounded-lg text-xs font-bold bg-zinc-800 text-white transition';
+        btnKeys.className = 'py-2 rounded-lg text-xs font-bold text-zinc-400 hover:text-zinc-200 transition';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(message, actions = []) {
+      const box = document.getElementById('toast-box');
+      const msgEl = document.getElementById('toast-message');
+      const actionsEl = document.getElementById('toast-actions');
+
+      msgEl.textContent = message;
+      actionsEl.innerHTML = '';
+
+      actions.forEach(act => {
+        const btn = document.createElement('button');
+        btn.textContent = act.label;
+        btn.className = act.danger
+          ? 'px-2.5 py-1 rounded-lg bg-rose-500 text-white text-xs font-bold'
+          : 'px-2.5 py-1 rounded-lg bg-emerald-500 text-zinc-950 text-xs font-bold';
+        btn.onclick = () => {
+          box.classList.add('hidden');
+          act.onClick();
+        };
+        actionsEl.appendChild(btn);
+      });
+
+      box.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, actions.length ? 5500 : 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Ready-to-deploy Vercel / Cloudflare Pages Serverless Endpoint (/api/log.js)
+    const SERVERLESS_TEMPLATE = `// /api/log.js — Vercel / Cloudflare Pages Serverless Proxy
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const { text, date } = req.body;
+  const GEMINI_KEY = process.env.GEMINI_API_KEY;
+  const AIRTABLE_PAT = process.env.AIRTABLE_PAT;
+  const BASE_ID = 'appBAmHaLCTrL32zH';
+  const TABLE_ID = 'tbltKbnFbYO1pkbI0';
+
+  const gemRes = await fetch(
+    \`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=\${GEMINI_KEY}\`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: \`Parse food into JSON array (name, calories, protein, carbs, fat, fiber): \${text}\` }] }],
+        generationConfig: { responseMimeType: 'application/json' }
+      })
+    }
+  );
+  const gemData = await gemRes.json();
+  const items = JSON.parse(gemData.candidates[0].content.parts[0].text);
+
+  const delta = items.reduce((a, i) => ({
+    calories: a.calories + i.calories,
+    protein: a.protein + i.protein,
+    carbs: a.carbs + i.carbs,
+    fat: a.fat + i.fat,
+    fiber: a.fiber + i.fiber
+  }), { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
+
+  const airtableUrl = \`https://api.airtable.com/v0/\${BASE_ID}/\${TABLE_ID}\`;
+  const formula = encodeURIComponent(\`DATESTR({Date})='\${date}'\`);
+  const existing = await fetch(\`\${airtableUrl}?filterByFormula=\${formula}\`, {
+    headers: { Authorization: \`Bearer \${AIRTABLE_PAT}\` }
+  }).then(r => r.json());
+
+  const rec = existing.records?.[0];
+  const prev = rec?.fields || {};
+  const fields = {
+    'Date': date,
+    'Calories': Math.round((prev['Calories'] || 0) + delta.calories),
+    'Protein (g)': Math.round(((prev['Protein (g)'] || 0) + delta.protein) * 10) / 10,
+    'Carbs (g)': Math.round(((prev['Carbs (g)'] || 0) + delta.carbs) * 10) / 10,
+    'Fat (g)': Math.round(((prev['Fat (g)'] || 0) + delta.fat) * 10) / 10,
+    'Fiber (g)': Math.round(((prev['Fiber (g)'] || 0) + delta.fiber) * 10) / 10,
+    'Notes / Biofeedback': [prev['Notes / Biofeedback'], text].filter(Boolean).join('; ')
+  };
+
+  await fetch(rec ? \`\${airtableUrl}/\${rec.id}\` : airtableUrl, {
+    method: rec ? 'PATCH' : 'POST',
+    headers: { Authorization: \`Bearer \${AIRTABLE_PAT}\`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(rec ? { fields } : { records: [{ fields }] })
+  });
+
+  return res.status(200).json({ items, fields });
+}`;
+
+    function copyServerlessCode() {
+      const textarea = document.createElement('textarea');
+      textarea.value = SERVERLESS_TEMPLATE;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast('Copied /api/log.js serverless code to clipboard');
+    }
+
+    // Keyboard shortcuts (Esc closes modals)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ['modal-weighin', 'modal-edit-food', 'modal-staple', 'modal-settings', 'modal-recipe', 'modal-weekly-menu'].forEach(closeModal);
+      }
+    });
+
+    // Single DOMContentLoaded initializer + Auto-Pull latest Airtable state & Planned Dinner
+    window.addEventListener('DOMContentLoaded', () => {
+      applySetupHashIfPresent();
+      document.getElementById('serverless-code-block').textContent = SERVERLESS_TEMPLATE;
+      document.getElementById('quick-log-input')?.addEventListener('paste', handlePasteImage);
+      document.getElementById('desktop-quick-log-input')?.addEventListener('paste', handlePasteImage);
+      renderAll();
+      if (state.config.airtablePat) {
+        pullFromAirtable(true).then(() => {
+          fetchPlannedDinnerForDate(state.selectedDate || getTodayISO());
+        });
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      drawTrendChart();
+    });
+  </script>
+</body>
+</html>
