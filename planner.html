@@ -53,7 +53,6 @@
       gap: 16px;
     }
 
-    /* Header */
     .topbar {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -82,6 +81,7 @@
     .badge-blue { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(56,189,248,0.3); }
     .badge-amber { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
     .badge-purple { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(167,139,250,0.3); }
+    .badge-rose { background: var(--rose-dim); color: var(--rose); border: 1px solid rgba(244,63,94,0.3); }
 
     .nav-tabs {
       display: inline-flex;
@@ -112,7 +112,6 @@
 
     .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-    /* Buttons & Inputs */
     button, .btn {
       font-family: inherit;
       font-size: 12px;
@@ -141,14 +140,6 @@
       background: var(--blue-dim); color: var(--blue); border-color: rgba(56,189,248,0.35);
     }
     .btn-blue:hover { background: rgba(56,189,248,0.22); }
-    .btn-amber {
-      background: var(--amber-dim); color: var(--amber); border-color: rgba(245,158,11,0.35);
-    }
-    .btn-amber:hover { background: rgba(245,158,11,0.22); }
-    .btn-purple {
-      background: var(--purple-dim); color: var(--purple); border-color: rgba(167,139,250,0.35);
-    }
-    .btn-purple:hover { background: rgba(167,139,250,0.22); }
     .btn-danger {
       background: var(--rose-dim); color: var(--rose); border-color: rgba(244,63,94,0.35);
     }
@@ -170,7 +161,6 @@
     input:focus, select:focus, textarea:focus { border-color: var(--emerald); }
     textarea { resize: vertical; min-height: 76px; }
 
-    /* Layout Grid */
     .studio-grid {
       display: grid;
       grid-template-columns: 440px 1fr;
@@ -187,7 +177,6 @@
       .studio-grid { grid-template-columns: 1fr; }
     }
 
-    /* Cards */
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -216,7 +205,6 @@
       gap: 6px;
     }
 
-    /* Mode Segmented Toggle */
     .mode-switch {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -241,12 +229,7 @@
       border: 1px solid rgba(16,185,129,0.35);
     }
 
-    /* Protein Filter Chips */
-    .chip-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .filter-chip {
       font-size: 11px;
       font-weight: 600;
@@ -265,7 +248,6 @@
       font-weight: 700;
     }
 
-    /* Domain Pills */
     .domain-list {
       display: flex;
       flex-wrap: wrap;
@@ -290,7 +272,6 @@
     }
     .domain-pill button:hover { color: var(--rose); background: transparent; }
 
-    /* AI Proposal Cards */
     .proposal-list { display: flex; flex-direction: column; gap: 10px; }
     .proposal-card {
       background: var(--surface-2);
@@ -301,17 +282,11 @@
       flex-direction: column;
       gap: 8px;
     }
-    .proposal-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-    }
+    .proposal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .proposal-title { font-weight: 700; font-size: 14px; color: var(--text); }
     .proposal-meta { font-size: 11px; color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 8px; }
     .proposal-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
 
-    /* Weekly Schedule Grid */
     .week-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -350,7 +325,6 @@
     .meal-item-title { font-weight: 700; font-size: 12.5px; color: var(--text); line-height: 1.3; }
     .meal-item-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 
-    /* Receipt Restock & Shopping List */
     .restock-dropzone {
       border: 1.5px dashed var(--border);
       border-radius: 12px;
@@ -391,13 +365,10 @@
       gap: 6px;
     }
     .shop-group-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--blue); }
-    .shop-check {
-      display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer;
-    }
+    .shop-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
     .shop-check input { width: auto; accent-color: var(--emerald); }
     .shop-check.checked span { text-decoration: line-through; color: var(--text-muted); }
 
-    /* Pantry List */
     .pantry-scroll {
       max-height: 240px;
       overflow-y: auto;
@@ -417,7 +388,6 @@
       font-size: 12px;
     }
 
-    /* Toast & Modal */
     .toast {
       position: fixed;
       bottom: 18px;
@@ -467,7 +437,6 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Navigation Bar -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon">⚡</div>
@@ -475,7 +444,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Meal Studio</span>
-            <span class="badge badge-blue mono">v3.0</span>
+            <span class="badge badge-blue mono">v3.1</span>
           </div>
           <div class="helper-text" id="statusSubtitle">Approved Recipe Vault • Airtable + Google Calendar (5–6 PM MT)</div>
         </div>
@@ -487,15 +456,14 @@
       </nav>
 
       <div class="header-actions">
+        <span class="badge badge-emerald mono" id="syncStatusBadge">● Checking Keys</span>
         <span class="badge badge-purple mono" id="modelBadge">gemini-3.5-flash-lite</span>
         <button id="btnRefreshAll" class="btn-sm">↻ Sync Airtable</button>
         <button id="btnOpenSettings" class="btn-sm">⚙️ Keys</button>
       </div>
     </header>
 
-    <!-- Main Two-Column Studio Grid -->
     <div class="studio-grid">
-      <!-- LEFT COLUMN: Approved Sites, AI Meal Generator & Receipt Restock -->
       <div class="col-stack">
         <!-- 1. Approved Websites & Recipe Importer -->
         <section class="card">
@@ -510,7 +478,6 @@
           </div>
           <div class="domain-list" id="domainList"></div>
 
-          <!-- Collapsible Recipe Importer -->
           <div id="importerBox" style="display:none; border-top:1px solid var(--border); padding-top:12px; flex-direction:column; gap:8px;">
             <div class="card-title" style="color:var(--emerald);">Import New Approved Recipe to Airtable</div>
             <input type="url" id="importUrlInput" placeholder="Approved recipe URL (e.g. https://www.budgetbytes.com/...)" />
@@ -525,11 +492,11 @@
           </div>
         </section>
 
-        <!-- 2. AI Meal Generator (Use What I Have vs Craving Something New) -->
+        <!-- 2. AI Meal Generator -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">🧠 Approved-Site Meal Generator</div>
-            <span class="badge badge-emerald" id="pantryCountBadge">0 Pantry Items</span>
+            <span class="badge badge-emerald" id="pantryCountBadge">0 In Stock</span>
           </div>
 
           <div class="mode-switch">
@@ -557,7 +524,7 @@
           <div class="proposal-list" id="proposalList"></div>
         </section>
 
-        <!-- 3. Photo / Receipt Pantry Restock & Update -->
+        <!-- 3. Photo / Receipt Pantry Restock -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">🧾 Receipt & Photo Pantry Restock</div>
@@ -582,7 +549,6 @@
             </div>
           </div>
 
-          <!-- Editable Parsed Receipt Review List -->
           <div id="receiptReviewSection" style="display:none; flex-direction:column; gap:8px;">
             <div class="card-header">
               <span class="card-title" style="color:var(--emerald);">Review Parsed Items (<span id="parsedCount">0</span>)</span>
@@ -594,7 +560,6 @@
         </section>
       </div>
 
-      <!-- RIGHT COLUMN: Weekly Meal Schedule, Assign Vault w/ Protein Search, Shopping List & Pantry -->
       <div class="col-stack">
         <!-- 4. Weekly Meal Schedule + Searchable Assign Vault -->
         <section class="card">
@@ -607,7 +572,6 @@
             </div>
           </div>
 
-          <!-- Assign from Approved Vault with Search & Protein Filter -->
           <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px;">
             <div class="card-header">
               <span class="card-title" style="color:var(--blue);">🔍 Search & Assign Approved Recipe</span>
@@ -638,11 +602,10 @@
             </div>
           </div>
 
-          <!-- 7-Day Grid -->
           <div class="week-grid" id="weekGrid"></div>
         </section>
 
-        <!-- 5. One-Click Weekly Shopping List (Subtracts In-Stock Pantry) -->
+        <!-- 5. One-Click Weekly Shopping List -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">🛒 One-Click Weekly Shopping List</div>
@@ -687,14 +650,14 @@
     </div>
   </div>
 
-  <!-- Settings Modal (Shared Storage Keys with index.html) -->
+  <!-- Settings Modal -->
   <div class="modal-backdrop" id="settingsModal">
     <div class="modal-card">
       <div class="card-header">
         <h3 style="font-size:16px; font-weight:800;">⚙️ Shared API Credentials</h3>
         <button id="btnCloseSettings" class="btn-sm">✕</button>
       </div>
-      <p class="helper-text">Credentials are shared automatically with MacroPulse Tracker (<span class="mono">index.html</span>).</p>
+      <p class="helper-text" id="keyDiagnosticText">Automatically checks index.html storage & Setup URLs.</p>
       <div>
         <label class="helper-text">Google Gemini API Key</label>
         <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
@@ -704,10 +667,11 @@
         <input type="text" id="cfgGeminiModel" placeholder="gemini-3.5-flash-lite" />
       </div>
       <div>
-        <label class="helper-text">Airtable Personal Access Token (PAT)</label>
+        <label class="helper-text">Airtable Personal Access Token (starts with pat...)</label>
         <input type="password" id="cfgAirtablePat" placeholder="pat..." />
       </div>
-      <div class="flex-row" style="justify-content:flex-end;">
+      <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap;">
+        <button id="btnCopyPlannerSetupUrl" class="btn-blue btn-sm">🔗 Copy Mobile Setup URL</button>
         <button id="btnSaveSettings" class="btn-primary">Save & Sync</button>
       </div>
     </div>
@@ -749,7 +713,6 @@
         'Pantry staple'
       ];
 
-      // Shared localStorage keys compatible with index.html
       const LS_KEYS = {
         geminiKey: ['mp_gemini_key', 'macropulse_gemini_key', 'geminiApiKey'],
         geminiModel: ['mp_gemini_model', 'macropulse_gemini_model', 'geminiModel'],
@@ -759,21 +722,70 @@
         cachedPantry: 'mp_studio_pantry_v1'
       };
 
-      function getSharedValue(keys, fallback = '') {
-        for (const k of keys) {
-          const v = localStorage.getItem(k);
-          if (v && v.trim()) return v.trim();
+      function cleanToken(val) {
+        return String(val || '')
+          .replace(/^Bearer\s+/i, '')
+          .replace(/[\r\n\t\s]+/g, '')
+          .trim();
+      }
+
+      // Scan all localStorage keys (including index.html's JSON config blobs) for credentials
+      function discoverCredentialsFromStorage() {
+        let foundPat = '';
+        let foundGemini = '';
+        let foundModel = '';
+
+        for (const k of LS_KEYS.airtablePat) {
+          const v = cleanToken(localStorage.getItem(k));
+          if (v && v.startsWith('pat')) { foundPat = v; break; }
         }
-        return fallback;
+        for (const k of LS_KEYS.geminiKey) {
+          const v = cleanToken(localStorage.getItem(k));
+          if (v && v.startsWith('AIza')) { foundGemini = v; break; }
+        }
+        for (const k of LS_KEYS.geminiModel) {
+          const v = (localStorage.getItem(k) || '').trim();
+          if (v) { foundModel = v; break; }
+        }
+
+        // Also inspect every JSON object stored by index.html in localStorage
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          const raw = localStorage.getItem(key) || '';
+          if (!raw) continue;
+          if (!foundPat && /^pat[A-Za-z0-9._-]{20,}$/.test(cleanToken(raw))) {
+            foundPat = cleanToken(raw);
+          }
+          if (!foundGemini && /^AIza[A-Za-z0-9_-]{20,}$/.test(cleanToken(raw))) {
+            foundGemini = cleanToken(raw);
+          }
+          if (raw.startsWith('{')) {
+            try {
+              const obj = JSON.parse(raw);
+              for (const val of Object.values(obj)) {
+                if (typeof val === 'string') {
+                  const cv = cleanToken(val);
+                  if (!foundPat && cv.startsWith('pat') && cv.length > 25) foundPat = cv;
+                  if (!foundGemini && cv.startsWith('AIza') && cv.length > 25) foundGemini = cv;
+                }
+              }
+              if (!foundModel && typeof obj.model === 'string') foundModel = obj.model;
+              if (!foundModel && typeof obj.geminiModel === 'string') foundModel = obj.geminiModel;
+            } catch (_) {}
+          }
+        }
+
+        return { foundPat, foundGemini, foundModel };
       }
 
       function setSharedValue(keys, value) {
+        const clean = cleanToken(value);
         for (const k of keys) {
-          localStorage.setItem(k, value);
+          if (clean) localStorage.setItem(k, clean);
         }
       }
 
-      // Parse URL hash setup params if opened via Setup URL
+      // Ingest URL hash from either index.html (#cfg=...) or planner.html (#at=...&gk=...)
       (function ingestHashParams() {
         try {
           const hash = window.location.hash.replace(/^#/, '');
@@ -781,14 +793,26 @@
           const params = new URLSearchParams(hash);
           if (params.get('gk')) setSharedValue(LS_KEYS.geminiKey, params.get('gk'));
           if (params.get('at')) setSharedValue(LS_KEYS.airtablePat, params.get('at'));
-          if (params.get('gm')) setSharedValue(LS_KEYS.geminiModel, params.get('gm'));
+          if (params.get('gm')) localStorage.setItem('mp_gemini_model', params.get('gm').trim());
+          if (params.get('cfg')) {
+            const decoded = JSON.parse(atob(decodeURIComponent(params.get('cfg'))));
+            for (const val of Object.values(decoded)) {
+              if (typeof val === 'string') {
+                const cv = cleanToken(val);
+                if (cv.startsWith('pat')) setSharedValue(LS_KEYS.airtablePat, cv);
+                if (cv.startsWith('AIza')) setSharedValue(LS_KEYS.geminiKey, cv);
+              }
+            }
+          }
         } catch (_) {}
       })();
 
+      const discovered = discoverCredentialsFromStorage();
+
       const state = {
-        geminiKey: getSharedValue(LS_KEYS.geminiKey, ''),
-        geminiModel: sanitizeModelName(getSharedValue(LS_KEYS.geminiModel, 'gemini-3.5-flash-lite')),
-        airtablePat: getSharedValue(LS_KEYS.airtablePat, ''),
+        geminiKey: discovered.foundGemini,
+        geminiModel: sanitizeModelName(discovered.foundModel || 'gemini-3.5-flash-lite'),
+        airtablePat: discovered.foundPat,
         approvedDomains: [],
         meals: [],
         pantry: [],
@@ -810,12 +834,18 @@
         return clean;
       }
 
+      function updateSyncBadge(label, variant = 'emerald') {
+        const el = document.getElementById('syncStatusBadge');
+        el.textContent = label;
+        el.className = `badge badge-${variant} mono`;
+      }
+
       function showToast(msg, isError = false) {
         const el = document.getElementById('toast');
         el.textContent = msg;
         el.className = 'toast show' + (isError ? ' error' : '');
         clearTimeout(el._t);
-        el._t = setTimeout(() => { el.className = 'toast'; }, 4200);
+        el._t = setTimeout(() => { el.className = 'toast'; }, 4500);
       }
 
       function localIsoDate(dateObj = new Date()) {
@@ -833,7 +863,7 @@
 
       function getWeekDates(offset = 0) {
         const now = new Date();
-        const day = now.getDay(); // 0=Sun
+        const day = now.getDay();
         const diffToMon = (day === 0 ? -6 : 1 - day) + offset * 7;
         const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
         const arr = [];
@@ -867,7 +897,6 @@
         return state.approvedDomains.some(d => host === d || host.endsWith('.' + d));
       }
 
-      // Google Calendar Link Builder: 5:00 PM - 6:00 PM Mountain Time (America/Denver) with Recipe Title in Event Title
       function buildGoogleCalendarUrl({ title, dateIso, recipeText, sourceUrl, notes }) {
         const cleanDate = (dateIso || localIsoDate()).replace(/-/g, '');
         const startDt = `${cleanDate}T170000`;
@@ -889,7 +918,6 @@
         return `https://calendar.google.com/calendar/render?${params.toString()}`;
       }
 
-      // Approved Domains Management
       function loadDomains() {
         try {
           const saved = JSON.parse(localStorage.getItem(LS_KEYS.approvedDomains) || 'null');
@@ -934,17 +962,24 @@
           .replace(/"/g, '&quot;');
       }
 
-      // Airtable Fetchers
       async function airtableFetchAll(tableId) {
-        if (!state.airtablePat) return [];
+        const token = cleanToken(state.airtablePat);
+        if (!token) throw new Error('Missing Airtable PAT');
         let records = [];
         let offset = '';
         do {
           const url = `https://api.airtable.com/v0/${AIRTABLE_BASE}/${tableId}?pageSize=100${offset ? `&offset=${encodeURIComponent(offset)}` : ''}`;
           const res = await fetch(url, {
-            headers: { Authorization: `Bearer ${state.airtablePat}` }
+            headers: { Authorization: `Bearer ${token}` }
           });
-          if (!res.ok) throw new Error(`Airtable HTTP ${res.status}`);
+          if (!res.ok) {
+            let detail = '';
+            try {
+              const j = await res.json();
+              detail = j?.error?.message || j?.error?.type || '';
+            } catch (_) {}
+            throw new Error(`HTTP ${res.status}${detail ? ` (${detail})` : ''}`);
+          }
           const data = await res.json();
           records = records.concat(data.records || []);
           offset = data.offset || '';
@@ -953,14 +988,16 @@
       }
 
       async function syncFromAirtable(silent = false) {
-        if (!state.airtablePat) {
+        const token = cleanToken(state.airtablePat);
+        if (!token || !token.startsWith('pat')) {
+          updateSyncBadge('● Add PAT in Keys', 'amber');
           loadCachedData();
           renderAll();
-          if (!silent) showToast('Add your Airtable PAT in ⚙️ Keys to sync live recipes & pantry.', true);
+          if (!silent) showToast('Tap ⚙️ Keys and paste your Airtable PAT (starts with pat...).', true);
           return;
         }
         try {
-          if (!silent) showToast('Syncing Meal Vault & Pantry from Airtable...');
+          updateSyncBadge('● Syncing...', 'blue');
           const [mealRecs, pantryRecs] = await Promise.all([
             airtableFetchAll(TABLE_MEALS),
             airtableFetchAll(TABLE_PANTRY)
@@ -997,9 +1034,11 @@
 
           loadDomains();
           renderAll();
+          updateSyncBadge('● Synced', 'emerald');
           if (!silent) showToast(`Synced ${state.meals.length} recipes & ${state.pantry.length} pantry items.`);
         } catch (err) {
           console.error(err);
+          updateSyncBadge('● Auth / Sync Error', 'rose');
           loadCachedData();
           renderAll();
           showToast(`Airtable sync error: ${err.message}`, true);
@@ -1015,7 +1054,8 @@
       }
 
       async function createMealRecord(payload) {
-        if (!state.airtablePat) throw new Error('Missing Airtable PAT');
+        const token = cleanToken(state.airtablePat);
+        if (!token) throw new Error('Missing Airtable PAT');
         const fields = {
           'Name': payload.name,
           'Meal Type': payload.mealType || ['Dinner']
@@ -1028,7 +1068,7 @@
         const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_MEALS}`, {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${state.airtablePat}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({ typecast: true, records: [{ fields }] })
@@ -1038,11 +1078,12 @@
       }
 
       async function updateMealDate(recordId, newDate) {
-        if (!state.airtablePat) throw new Error('Missing Airtable PAT');
+        const token = cleanToken(state.airtablePat);
+        if (!token) throw new Error('Missing Airtable PAT');
         const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_MEALS}`, {
           method: 'PATCH',
           headers: {
-            Authorization: `Bearer ${state.airtablePat}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
@@ -1053,9 +1094,9 @@
         if (!res.ok) throw new Error(`Airtable update failed (${res.status})`);
       }
 
-      // Gemini Helper (Strictly avoids -image / 2.5 quota traps)
       async function callGemini({ prompt, imageBase64, imageMime, jsonMode = true }) {
-        if (!state.geminiKey) throw new Error('Add your Gemini API Key in ⚙️ Keys first.');
+        const gKey = cleanToken(state.geminiKey);
+        if (!gKey) throw new Error('Add your Gemini API Key in ⚙️ Keys first.');
         const candidates = [
           sanitizeModelName(state.geminiModel),
           'gemini-3.5-flash-lite',
@@ -1078,7 +1119,7 @@
         let lastErr = null;
         for (const model of candidates) {
           try {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(state.geminiKey)}`;
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(gKey)}`;
             const res = await fetch(url, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1100,10 +1141,8 @@
         throw lastErr || new Error('Gemini request failed');
       }
 
-      // Deduplicated Recipe Vault & Protein Search Filter
       function getUniqueVaultRecipes() {
         const map = new Map();
-        // Sort newest/with-recipe first
         const sorted = [...state.meals].sort((a, b) => {
           const scoreA = (a.recipe ? 2 : 0) + (a.sourceUrl ? 1 : 0);
           const scoreB = (b.recipe ? 2 : 0) + (b.sourceUrl ? 1 : 0);
@@ -1185,7 +1224,6 @@
         }
       }
 
-      // Render Weekly Grid
       function renderWeekGrid() {
         const dates = getWeekDates(state.weekOffset);
         const todayIso = localIsoDate();
@@ -1254,12 +1292,10 @@
               gcalBtn.target = '_blank';
               gcalBtn.rel = 'noopener';
               gcalBtn.textContent = '📅 GCal';
-              gcalBtn.title = `Add "${meal.name}" to Google Calendar (5–6 PM MT)`;
 
               const rmBtn = document.createElement('button');
               rmBtn.className = 'btn-sm btn-danger';
               rmBtn.textContent = '×';
-              rmBtn.title = 'Unschedule from this day';
               rmBtn.onclick = async () => {
                 try {
                   await updateMealDate(meal.id, null);
@@ -1282,7 +1318,6 @@
         });
       }
 
-      // Render Pantry Snapshot
       function renderPantry() {
         const q = (document.getElementById('pantrySearchInput').value || '').trim().toLowerCase();
         const inStock = state.pantry.filter(p => !/out/i.test(p.status || ''));
@@ -1321,7 +1356,6 @@
         renderPantry();
       }
 
-      // Recipe Detail Modal
       function openRecipeModal(meal) {
         document.getElementById('modalRecipeTitle').textContent = meal.name;
         const dom = extractDomain(meal.sourceUrl);
@@ -1348,7 +1382,6 @@
         document.getElementById('recipeModal').classList.add('open');
       }
 
-      // AI Meal Generation (Strictly Approved Websites)
       async function generateApprovedMeals() {
         const btn = document.getElementById('btnGenerateMeals');
         btn.disabled = true;
@@ -1377,7 +1410,7 @@ Mode: ${state.genMode === 'have' ? 'USE WHAT I HAVE (prioritize ingredients curr
 Current Airtable Pantry Items:
 ${pantrySummary || 'Chicken breast, lean ground beef, cottage cheese, Greek yogurt, Mission low-carb tortillas, broccoli, sweet potatoes, salsa verde'}
 
-Existing Saved Vault Recipes (for reference/inspiration):
+Existing Saved Vault Recipes:
 ${vaultSummary}
 
 Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic dinner recipes from the approved domains above:
@@ -1421,7 +1454,7 @@ Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic di
         meals.forEach(m => {
           const dom = extractDomain(m.sourceUrl) || (m.sourceDomain || '').toLowerCase();
           const approved = state.approvedDomains.some(d => dom === d || dom.endsWith('.' + d));
-          if (!approved) return; // Enforce strict approved-domain filter client-side too
+          if (!approved) return;
 
           const card = document.createElement('div');
           card.className = 'proposal-card';
@@ -1496,7 +1529,6 @@ Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic di
         });
       }
 
-      // Import New Approved Recipe
       async function importApprovedRecipe() {
         const urlVal = document.getElementById('importUrlInput').value.trim();
         const textVal = document.getElementById('importTextInput').value.trim();
@@ -1568,7 +1600,6 @@ Return ONLY JSON:
         }
       }
 
-      // Receipt / Photo Pantry Scanner
       function fileToResizedBase64(file, maxDim = 1600) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -1591,10 +1622,7 @@ Return ONLY JSON:
               const ctx = canvas.getContext('2d');
               ctx.drawImage(img, 0, 0, width, height);
               const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-              resolve({
-                base64: dataUrl.split(',')[1],
-                mime: 'image/jpeg'
-              });
+              resolve({ base64: dataUrl.split(',')[1], mime: 'image/jpeg' });
             };
             img.onerror = reject;
             img.src = reader.result;
@@ -1696,7 +1724,8 @@ Return ONLY valid JSON:
       }
 
       async function commitParsedReceiptToAirtable() {
-        if (!state.airtablePat) {
+        const token = cleanToken(state.airtablePat);
+        if (!token) {
           showToast('Add your Airtable PAT in ⚙️ Keys first.', true);
           return;
         }
@@ -1741,12 +1770,11 @@ Return ONLY valid JSON:
             }
           });
 
-          // Batch in chunks of 10 per Airtable API limits
           for (let i = 0; i < toUpdate.length; i += 10) {
             const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
               method: 'PATCH',
               headers: {
-                Authorization: `Bearer ${state.airtablePat}`,
+                Authorization: `Bearer ${token}`,
                 'Content-Type': 'application/json'
               },
               body: JSON.stringify({ typecast: true, records: toUpdate.slice(i, i + 10) })
@@ -1758,7 +1786,7 @@ Return ONLY valid JSON:
             const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
               method: 'POST',
               headers: {
-                Authorization: `Bearer ${state.airtablePat}`,
+                Authorization: `Bearer ${token}`,
                 'Content-Type': 'application/json'
               },
               body: JSON.stringify({ typecast: true, records: toCreate.slice(i, i + 10) })
@@ -1778,7 +1806,6 @@ Return ONLY valid JSON:
         }
       }
 
-      // One-Click Weekly Shopping List (Subtracts In-Stock Pantry)
       async function buildWeeklyShoppingList() {
         const dates = getWeekDates(state.weekOffset);
         const weekMeals = state.meals.filter(m => dates.includes(m.datePlanned));
@@ -1858,7 +1885,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         }
       }
 
-      // Wire Up Event Listeners
       function initEvents() {
         const today = localIsoDate();
         document.getElementById('genTargetDate').value = today;
@@ -1867,23 +1893,35 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
 
         document.getElementById('btnRefreshAll').onclick = () => syncFromAirtable(false);
 
-        // Settings Modal
         document.getElementById('btnOpenSettings').onclick = () => {
           document.getElementById('cfgGeminiKey').value = state.geminiKey;
           document.getElementById('cfgGeminiModel').value = state.geminiModel;
           document.getElementById('cfgAirtablePat').value = state.airtablePat;
+          const diag = state.airtablePat
+            ? `Detected Airtable PAT: ${state.airtablePat.slice(0, 7)}... (${state.airtablePat.length} chars)`
+            : 'No Airtable PAT saved in this browser yet.';
+          document.getElementById('keyDiagnosticText').textContent = diag;
           document.getElementById('settingsModal').classList.add('open');
         };
         document.getElementById('btnCloseSettings').onclick = () => {
           document.getElementById('settingsModal').classList.remove('open');
         };
+        document.getElementById('btnCopyPlannerSetupUrl').onclick = () => {
+          const g = cleanToken(document.getElementById('cfgGeminiKey').value || state.geminiKey);
+          const a = cleanToken(document.getElementById('cfgAirtablePat').value || state.airtablePat);
+          const m = sanitizeModelName(document.getElementById('cfgGeminiModel').value || state.geminiModel);
+          const baseUrl = window.location.href.split('#')[0];
+          const url = `${baseUrl}#at=${encodeURIComponent(a)}&gk=${encodeURIComponent(g)}&gm=${encodeURIComponent(m)}`;
+          navigator.clipboard.writeText(url);
+          showToast('Copied Setup URL! Open on any device to auto-load keys.');
+        };
         document.getElementById('btnSaveSettings').onclick = () => {
-          state.geminiKey = document.getElementById('cfgGeminiKey').value.trim();
+          state.geminiKey = cleanToken(document.getElementById('cfgGeminiKey').value);
           state.geminiModel = sanitizeModelName(document.getElementById('cfgGeminiModel').value);
-          state.airtablePat = document.getElementById('cfgAirtablePat').value.trim();
+          state.airtablePat = cleanToken(document.getElementById('cfgAirtablePat').value);
 
           setSharedValue(LS_KEYS.geminiKey, state.geminiKey);
-          setSharedValue(LS_KEYS.geminiModel, state.geminiModel);
+          localStorage.setItem('mp_gemini_model', state.geminiModel);
           setSharedValue(LS_KEYS.airtablePat, state.airtablePat);
 
           document.getElementById('modelBadge').textContent = state.geminiModel;
@@ -1891,7 +1929,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           syncFromAirtable(false);
         };
 
-        // Approved Domains
         document.getElementById('btnAddDomain').onclick = () => {
           const raw = document.getElementById('newDomainInput').value.trim().toLowerCase();
           const clean = raw.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
@@ -1909,7 +1946,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           showToast(`Approved ${clean}`);
         };
 
-        // Importer Toggle & Photo
         document.getElementById('btnToggleImporter').onclick = () => {
           const box = document.getElementById('importerBox');
           box.style.display = box.style.display === 'none' ? 'flex' : 'none';
@@ -1927,7 +1963,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         };
         document.getElementById('btnRunImport').onclick = importApprovedRecipe;
 
-        // AI Generator Mode Switch
         document.getElementById('modeHaveBtn').onclick = () => {
           state.genMode = 'have';
           document.getElementById('modeHaveBtn').classList.add('active');
@@ -1944,7 +1979,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         };
         document.getElementById('btnGenerateMeals').onclick = generateApprovedMeals;
 
-        // Receipt Restock Controls
         document.getElementById('restockAddMode').onclick = () => {
           state.restockMode = 'add';
           document.getElementById('restockAddMode').classList.add('active');
@@ -1969,7 +2003,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         };
         document.getElementById('btnCommitPantry').onclick = commitParsedReceiptToAirtable;
 
-        // Clipboard Paste for Grocery Screenshots
         window.addEventListener('paste', (e) => {
           const items = e.clipboardData?.items || [];
           for (const it of items) {
@@ -1981,7 +2014,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           }
         });
 
-        // Search & Protein Filter in Assign Vault
         document.getElementById('vaultSearchInput').oninput = (e) => {
           state.vaultQuery = e.target.value;
           renderVaultDropdown();
@@ -2004,7 +2036,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           };
         });
 
-        // Assign Recipe & Week Navigation
         document.getElementById('btnPrevWeek').onclick = () => { state.weekOffset--; renderWeekGrid(); };
         document.getElementById('btnNextWeek').onclick = () => { state.weekOffset++; renderWeekGrid(); };
 
@@ -2051,7 +2082,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           document.getElementById('recipeModal').classList.remove('open');
         };
 
-        // Shopping List & Pantry Filter
         document.getElementById('btnBuildShoppingList').onclick = buildWeeklyShoppingList;
         document.getElementById('btnCopyShoppingList').onclick = () => {
           const lines = [];
@@ -2075,7 +2105,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         document.getElementById('pantrySearchInput').oninput = renderPantry;
       }
 
-      // Boot
       initEvents();
       loadCachedData();
       renderAll();
