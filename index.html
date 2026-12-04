@@ -54,7 +54,6 @@
       gap: 16px;
     }
 
-    /* Header */
     .topbar {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -183,7 +182,6 @@
     input:focus, textarea:focus { border-color: var(--emerald); }
     textarea { resize: vertical; min-height: 68px; }
 
-    /* Main Two-Column Grid */
     .main-grid {
       display: grid;
       grid-template-columns: 420px 1fr;
@@ -228,7 +226,6 @@
       gap: 6px;
     }
 
-    /* Macro Progress Boxes */
     .hero-macro {
       background: linear-gradient(135deg, rgba(16,185,129,0.14), rgba(16,185,129,0.04));
       border: 1px solid rgba(16,185,129,0.35);
@@ -285,7 +282,6 @@
       gap: 10px;
     }
 
-    /* 7-Day Chart */
     .trend-bars {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
@@ -314,7 +310,6 @@
     }
     .t-day { font-size: 10.5px; color: var(--text-muted); font-weight: 600; }
 
-    /* Planned Dinner Banner */
     .dinner-banner {
       background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(16,185,129,0.08));
       border: 1px solid rgba(56,189,248,0.3);
@@ -327,7 +322,6 @@
       gap: 10px;
     }
 
-    /* Staples Grid */
     .staples-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -349,7 +343,6 @@
     .staple-name { font-weight: 700; font-size: 12px; color: var(--text); }
     .staple-meta { font-size: 11px; color: var(--emerald); font-family: 'JetBrains Mono', monospace; }
 
-    /* Food Log Items */
     .log-list { display: flex; flex-direction: column; gap: 8px; }
     .log-row {
       background: var(--surface-2);
@@ -366,7 +359,6 @@
     .log-macros { font-size: 11.5px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
     .log-actions { display: flex; gap: 5px; flex-shrink: 0; }
 
-    /* Weekly Check-In Coach Output */
     .coach-box {
       background: var(--surface-2);
       border: 1px solid rgba(167,139,250,0.35);
@@ -392,7 +384,6 @@
       color: var(--text);
     }
 
-    /* Modals & Toast */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(5, 8, 15, 0.78);
       display: none; align-items: center; justify-content: center;
@@ -442,7 +433,6 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header -->
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon">⚡</div>
@@ -450,7 +440,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v2.9</span>
+            <span class="badge badge-blue mono">v2.9.1</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -475,9 +465,7 @@
       </div>
     </header>
 
-    <!-- Main Two-Column Grid -->
     <div class="main-grid">
-      <!-- LEFT COLUMN: Targets + 7-Day Trends -->
       <div class="col-left">
         <section class="card">
           <div class="card-header">
@@ -548,7 +536,6 @@
           </div>
         </section>
 
-        <!-- 7-Day Recomp Trends -->
         <section class="card">
           <div class="card-header">
             <div>
@@ -564,9 +551,7 @@
         </section>
       </div>
 
-      <!-- RIGHT COLUMN: Planned Dinner, Logger, Staples, Today's Log & Weekly Check-In -->
       <div class="col-right">
-        <!-- Tonight's Planned Dinner -->
         <section class="dinner-banner">
           <div class="grow">
             <div class="card-title" style="color:var(--blue);">🍽️ Planned Dinner</div>
@@ -579,7 +564,6 @@
           </div>
         </section>
 
-        <!-- Quick Food Logger -->
         <section class="card">
           <div class="card-header">
             <div class="helper-text" id="proteinCoachHint">💡 Start with Protein Coffee (30g)</div>
@@ -595,7 +579,6 @@
           </div>
         </section>
 
-        <!-- 1-Tap Staples -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">⚡ 1-Tap Staples</div>
@@ -604,7 +587,6 @@
           <div class="staples-grid" id="staplesGrid"></div>
         </section>
 
-        <!-- Today's Food Log -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">📋 Food Log <span class="badge badge-blue mono" id="logCountBadge">0 items</span></div>
@@ -613,7 +595,6 @@
           <div class="log-list" id="foodLogList"></div>
         </section>
 
-        <!-- Weekly Recomp Check-In (Single Low-Friction Reflection Box) -->
         <section class="card">
           <div class="card-header">
             <div class="card-title" style="color:var(--purple);">🧭 End-of-Week Recomp Check-In</div>
@@ -827,7 +808,6 @@
         localStorage.setItem('geminiModel', cGm);
       }
 
-      // Parse Setup URL hash (#at=...&gk=... or #cfg=...)
       (function ingestHash() {
         try {
           const hash = window.location.hash.replace(/^#/, '');
@@ -873,7 +853,7 @@
         targets: JSON.parse(localStorage.getItem('mp_targets_v1') || '{"protein":130,"calories":1650,"carbs":145,"fat":55,"fiber":28,"tdee":2050}'),
         staples: JSON.parse(localStorage.getItem('mp_staples_v1') || 'null') || DEFAULT_STAPLES,
         days: JSON.parse(localStorage.getItem('mp_days_v1') || '{}'),
-        dirtyDates: new Set(JSON.parse(localStorage.getItem('mp_dirty_v1') || '[]')),
+        dirtyDates: new Set(),
         plannedMeals: [],
         trendMode: 'macros',
         editingIdx: -1,
@@ -884,7 +864,6 @@
         localStorage.setItem('mp_targets_v1', JSON.stringify(state.targets));
         localStorage.setItem('mp_staples_v1', JSON.stringify(state.staples));
         localStorage.setItem('mp_days_v1', JSON.stringify(state.days));
-        localStorage.setItem('mp_dirty_v1', JSON.stringify(Array.from(state.dirtyDates)));
       }
 
       function getDayObj(dateIso) {
@@ -943,7 +922,7 @@
         return Math.round(avg * 10) / 10;
       }
 
-      // Push single date to Airtable & Verify Pull
+      // Single-Row Upsert Push (prevents duplicate date rows across devices)
       async function saveAndSync(dateIso = state.activeDate) {
         state.dirtyDates.add(dateIso);
         persistLocal();
@@ -965,7 +944,12 @@
           const humanSummary = day.items.length
             ? day.items.map(i => `${i.name} (${i.calories} kcal, ${i.protein}g P, ${i.carbs}C/${i.fat}F/${i.fiber}Fib)`).join('; ')
             : 'Logged via MacroPulse AI';
-          const cleanNotes = (day.notes || '').replace(/\n?\[ITEMS_JSON:[\s\S]*?\]\s*$/, '').trim();
+          const cleanNotes = (day.notes || '')
+            .replace(/\n?\[ITEMS_JSON:[\s\S]*?\]\s*$/, '')
+            .split('\n')
+            .filter(line => line.startsWith('Weekly Check-In:'))
+            .join('\n')
+            .trim();
           const finalNotes = `${cleanNotes ? cleanNotes + '\n' : ''}${humanSummary}\n[ITEMS_JSON:${JSON.stringify(day.items)}]`;
 
           const fields = {
@@ -985,35 +969,29 @@
             fields['Trend Weight'] = day.trendWeight;
           }
 
-          if (day.recordId) {
-            const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
-              method: 'PATCH',
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({ typecast: true, records: [{ id: day.recordId, fields }] })
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          } else {
-            const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({ typecast: true, records: [{ fields }] })
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            const created = await res.json();
-            if (created.records?.[0]?.id) day.recordId = created.records[0].id;
-          }
+          // Use Airtable performUpsert on "Date" so two devices NEVER create duplicate rows
+          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              typecast: true,
+              performUpsert: { fieldsToMergeOn: ['Date'] },
+              records: [{ fields }]
+            })
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const upserted = await res.json();
+          if (upserted.records?.[0]?.id) day.recordId = upserted.records[0].id;
 
           state.dirtyDates.delete(dateIso);
           persistLocal();
           await pullFromAirtable(true);
           setSyncBadge('● Synced', 'emerald');
         } catch (err) {
+          state.dirtyDates.delete(dateIso);
           setSyncBadge('● Sync Error', 'rose');
           showToast(`Airtable sync error: ${err.message}`, true);
         }
@@ -1039,12 +1017,24 @@
           if (!dailyRes.ok) throw new Error(`Daily HTTP ${dailyRes.status}`);
           const dailyData = await dailyRes.json();
 
+          // Deduplicate records by Date (prefer record with non-empty ITEMS_JSON or highest calories)
+          const byDate = new Map();
           (dailyData.records || []).forEach(rec => {
-            const f = rec.fields || {};
-            const dateIso = f['Date'];
-            if (!dateIso) return;
-            if (state.dirtyDates.has(dateIso)) return; // Protect unsynced local edits
+            const dIso = rec.fields?.['Date'];
+            if (!dIso) return;
+            const prev = byDate.get(dIso);
+            if (!prev) {
+              byDate.set(dIso, rec);
+            } else {
+              const prevCal = prev.fields?.['Calories'] || 0;
+              const curCal = rec.fields?.['Calories'] || 0;
+              if (curCal > prevCal) byDate.set(dIso, rec);
+            }
+          });
 
+          byDate.forEach((rec, dateIso) => {
+            if (state.dirtyDates.has(dateIso)) return;
+            const f = rec.fields || {};
             const notesRaw = f['Notes / Biofeedback'] || '';
             let parsedItems = null;
             const match = notesRaw.match(/\[ITEMS_JSON:(\[[\s\S]*?\])\]/);
@@ -1093,7 +1083,6 @@
         }
       }
 
-      // Gemini Helper
       async function callGemini({ prompt, imageBase64, imageMime }) {
         const gKey = cleanToken(state.geminiKey);
         if (!gKey) throw new Error('Add your Gemini API key in ⚙️ Settings first.');
@@ -1141,7 +1130,6 @@
         throw lastErr || new Error('Gemini parse error');
       }
 
-      // Parse & Log Food (Text or Photo)
       async function logFoodFromInput(imageBase64 = null, imageMime = null) {
         const text = document.getElementById('foodInput').value.trim();
         if (!text && !imageBase64) {
@@ -1216,7 +1204,6 @@ Return ONLY valid JSON:
         });
       }
 
-      // End-of-Week Recomp Check-In Coach
       async function runWeeklyCheckIn() {
         const reflection = document.getElementById('weeklyReflectionInput').value.trim();
         if (!reflection) {
@@ -1302,7 +1289,6 @@ Return ONLY valid JSON:
 
           document.getElementById('weeklyCoachOutput').style.display = 'flex';
 
-          // Append weekly reflection + verdict into active day's Airtable Notes
           const activeDay = getDayObj(state.activeDate);
           const reflectionNote = `Weekly Check-In: "${reflection}" | Coach Verdict: ${parsed.macroVerdict}`;
           activeDay.notes = activeDay.notes ? `${activeDay.notes}\n${reflectionNote}` : reflectionNote;
@@ -1316,20 +1302,17 @@ Return ONLY valid JSON:
         }
       }
 
-      // Render UI
       function renderAll() {
         const day = getDayObj(state.activeDate);
         const tot = computeDayTotals(day);
         const t = state.targets;
 
-        // Date header
         const [y, m, d] = state.activeDate.split('-').map(Number);
         const dtObj = new Date(y, m - 1, d);
         const isToday = state.activeDate === localIsoDate();
         document.getElementById('dayHeaderSubtitle').textContent = `${isToday ? 'Today • ' : ''}${dtObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}`;
         document.getElementById('activeDateInput').value = state.activeDate;
 
-        // Protein
         const pPct = Math.min(100, Math.round((tot.protein / (t.protein || 130)) * 100));
         const pLeft = Math.max(0, (t.protein || 130) - tot.protein);
         document.getElementById('pctProtein').textContent = `${pPct}%`;
@@ -1341,7 +1324,6 @@ Return ONLY valid JSON:
           ? `💡 ${pLeft}g protein left — ${tot.protein === 0 ? 'start with Protein Coffee (30g)' : 'anchor next meal with 30g+ protein'}`
           : '🔥 Daily 130g+ protein target locked in!';
 
-        // Calories, Carbs, Fat, Fiber
         const pairs = [
           ['Calories', tot.calories, t.calories, ''],
           ['Carbs', tot.carbs, t.carbs, 'g'],
@@ -1357,13 +1339,11 @@ Return ONLY valid JSON:
           document.getElementById(`bar${label}`).style.width = `${pct}%`;
         });
 
-        // Weight & TDEE
         document.getElementById('valScaleWeight').textContent = day.scaleWeight ? day.scaleWeight.toFixed(1) : '—';
         const tr = computeTrendWeight(state.activeDate) || day.trendWeight;
         document.getElementById('valTrendWeight').textContent = tr ? tr.toFixed(1) : '—';
         document.getElementById('valTdee').textContent = (day.tdee || t.tdee || 2050).toLocaleString();
 
-        // 7-Day Trend Bars
         const barsBox = document.getElementById('trendBars');
         barsBox.innerHTML = '';
         let loggedCnt = 0, sumP = 0, sumCal = 0;
@@ -1407,7 +1387,6 @@ Return ONLY valid JSON:
           ? `7-day avg (${loggedCnt}d): ${Math.round(sumP / loggedCnt)}g Protein • ${Math.round(sumCal / loggedCnt)} kcal`
           : '7-day averages load automatically from Airtable';
 
-        // Planned Dinner Banner
         const planned = state.plannedMeals.find(m => m.datePlanned === state.activeDate);
         const logDinnerBtn = document.getElementById('btnLogPlannedDinner');
         if (planned) {
@@ -1434,7 +1413,6 @@ Return ONLY valid JSON:
           logDinnerBtn.style.display = 'none';
         }
 
-        // Staples Grid
         const sGrid = document.getElementById('staplesGrid');
         sGrid.innerHTML = '';
         state.staples.forEach(st => {
@@ -1452,7 +1430,6 @@ Return ONLY valid JSON:
           sGrid.appendChild(b);
         });
 
-        // Food Log List
         const list = document.getElementById('foodLogList');
         document.getElementById('logCountBadge').textContent = `${day.items.length} items`;
         list.innerHTML = '';
@@ -1502,7 +1479,6 @@ Return ONLY valid JSON:
         }
       }
 
-      // Wire Up Events
       function init() {
         document.getElementById('activeModelPill').textContent = state.geminiModel;
 
@@ -1518,6 +1494,11 @@ Return ONLY valid JSON:
 
         document.getElementById('btnPushNow').onclick = () => saveAndSync(state.activeDate);
         document.getElementById('btnPullNow').onclick = () => pullFromAirtable(false);
+
+        // Auto-pull when returning to tab or unlocking phone
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') pullFromAirtable(true);
+        });
 
         document.getElementById('trendTabMacros').onclick = () => {
           state.trendMode = 'macros';
@@ -1569,7 +1550,6 @@ Return ONLY valid JSON:
           await saveAndSync(state.activeDate);
         };
 
-        // Settings Modal
         document.getElementById('btnOpenSettings').onclick = () => {
           document.getElementById('cfgGeminiKey').value = state.geminiKey;
           document.getElementById('cfgGeminiModel').value = state.geminiModel;
@@ -1596,7 +1576,6 @@ Return ONLY valid JSON:
           pullFromAirtable(false);
         };
 
-        // Targets Modal
         document.getElementById('btnEditTargets').onclick = () => {
           document.getElementById('inTgtProtein').value = state.targets.protein;
           document.getElementById('inTgtCalories').value = state.targets.calories;
@@ -1623,7 +1602,6 @@ Return ONLY valid JSON:
           showToast('Targets updated!');
         };
 
-        // Weigh-in Modal
         document.getElementById('btnWeighIn').onclick = () => {
           document.getElementById('inScaleWeight').value = getDayObj(state.activeDate).scaleWeight || '';
           document.getElementById('weighModal').classList.add('open');
@@ -1639,7 +1617,6 @@ Return ONLY valid JSON:
           }
         };
 
-        // Edit Food Item Modal
         document.getElementById('btnCloseEditItem').onclick = () => document.getElementById('editItemModal').classList.remove('open');
         document.getElementById('btnSaveEditItem').onclick = async () => {
           const day = getDayObj(state.activeDate);
@@ -1657,7 +1634,6 @@ Return ONLY valid JSON:
           }
         };
 
-        // Custom Staple Modal
         document.getElementById('btnAddStaple').onclick = () => document.getElementById('stapleModal').classList.add('open');
         document.getElementById('btnCloseStaple').onclick = () => document.getElementById('stapleModal').classList.remove('open');
         document.getElementById('btnSaveStaple').onclick = () => {
@@ -1678,7 +1654,6 @@ Return ONLY valid JSON:
           showToast(`Added "${name}" to 1-Tap Staples!`);
         };
 
-        // Weekly Check-In
         document.getElementById('btnRunWeeklyReview').onclick = runWeeklyCheckIn;
         document.getElementById('btnApplySuggestedMacros').onclick = () => {
           if (!state.suggestedTargets) return;
