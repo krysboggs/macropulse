@@ -3,76 +3,433 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#10b981" />
   <title>MacroPulse Meal Studio — Planner, Approved Vault & Pantry</title>
-  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%2310b981'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='34'%3E%F0%9F%8D%BD%EF%B8%8F%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-  <script src="/config.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
-      --bg: #0b0e14; --surface: #121722; --surface-2: #18202f; --surface-3: #1f293c;
-      --border: #263147; --text: #f1f5f9; --text-dim: #94a3b8; --text-muted: #64748b;
-      --emerald: #10b981; --emerald-dim: rgba(16, 185, 129, 0.14);
-      --blue: #38bdf8; --blue-dim: rgba(56, 189, 248, 0.14);
-      --amber: #f59e0b; --amber-dim: rgba(245, 158, 11, 0.14);
-      --rose: #f43f5e; --rose-dim: rgba(244, 63, 94, 0.14);
-      --radius: 16px; --radius-sm: 10px;
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #18202f;
+      --surface-3: #1f293c;
+      --border: #263147;
+      --border-soft: rgba(255, 255, 255, 0.07);
+      --text: #f1f5f9;
+      --text-dim: #94a3b8;
+      --text-muted: #64748b;
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.14);
+      --blue: #38bdf8;
+      --blue-dim: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.14);
+      --purple: #a78bfa;
+      --purple-dim: rgba(167, 139, 250, 0.14);
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.14);
+      --radius: 16px;
+      --radius-sm: 10px;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; line-height: 1.45; overflow-x: hidden; }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
     .mono { font-family: 'JetBrains Mono', monospace; }
-    .app-shell { max-width: 1320px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-    .topbar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+
+    .app-shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
     .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-icon { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #10b981, #059669); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; color: #052e16; }
-    .brand-title { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; text-transform: uppercase; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 800; color: #052e16;
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 800; font-size: 16px; letter-spacing: -0.02em; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
     .badge-emerald { background: var(--emerald-dim); color: var(--emerald); border: 1px solid rgba(16,185,129,0.3); }
     .badge-blue { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(56,189,248,0.3); }
     .badge-amber { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,158,11,0.3); }
-    .nav-tabs { display: inline-flex; background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px; gap: 4px; }
-    .nav-tab { text-decoration: none; color: var(--text-dim); font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px; }
-    .nav-tab.active { background: var(--emerald); color: #052e16; font-weight: 700; }
-    button, .btn { font-family: inherit; font-size: 12px; font-weight: 600; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 7px 12px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; white-space: nowrap; }
-    button:hover, .btn:hover { background: var(--surface-3); }
+    .badge-purple { background: var(--purple-dim); color: var(--purple); border: 1px solid rgba(167,139,250,0.3); }
+    .badge-rose { background: var(--rose-dim); color: var(--rose); border: 1px solid rgba(244,63,94,0.3); }
+
+    .nav-tabs {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 4px;
+    }
+    .nav-tab {
+      text-decoration: none;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active {
+      background: var(--emerald);
+      color: #052e16;
+      font-weight: 700;
+    }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    button, .btn {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    button:hover, .btn:hover { background: var(--surface-3); border-color: #364563; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { background: var(--emerald); color: #052e16; border-color: var(--emerald); font-weight: 700; }
-    .btn-blue { background: var(--blue-dim); color: var(--blue); border-color: rgba(56,189,248,0.35); }
-    .btn-danger { background: var(--rose-dim); color: var(--rose); border-color: rgba(244,63,94,0.35); }
+    .btn-primary {
+      background: var(--emerald); color: #052e16; border-color: var(--emerald); font-weight: 700;
+    }
+    .btn-primary:hover { background: #34d399; border-color: #34d399; }
+    .btn-blue {
+      background: var(--blue-dim); color: var(--blue); border-color: rgba(56,189,248,0.35);
+    }
+    .btn-blue:hover { background: rgba(56,189,248,0.22); }
+    .btn-danger {
+      background: var(--rose-dim); color: var(--rose); border-color: rgba(244,63,94,0.35);
+    }
+    .btn-danger:hover { background: rgba(244,63,94,0.22); }
     .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 8px; }
-    input, select, textarea { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-family: inherit; font-size: 13px; padding: 8px 11px; outline: none; }
-    .studio-grid { display: grid; grid-template-columns: 440px 1fr; gap: 16px; align-items: start; }
-    .col-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-    @media (max-width: 960px) { .studio-grid { grid-template-columns: 1fr; } }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .card-title { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); }
-    .mode-switch { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px; gap: 4px; }
-    .mode-btn { border: none; background: transparent; color: var(--text-dim); padding: 8px 10px; border-radius: 9px; font-weight: 700; font-size: 12px; }
-    .mode-btn.active { background: var(--surface-3); color: var(--emerald); border: 1px solid rgba(16,185,129,0.35); }
+
+    input[type="text"], input[type="url"], input[type="date"], input[type="password"], select, textarea {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      padding: 8px 11px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--emerald); }
+    textarea { resize: vertical; min-height: 76px; }
+
+    .studio-grid {
+      display: grid;
+      grid-template-columns: 440px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    @media (max-width: 960px) {
+      .studio-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .mode-btn.active {
+      background: var(--surface-3);
+      color: var(--emerald);
+      border: 1px solid rgba(16,185,129,0.35);
+    }
+
     .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
-    .filter-chip { font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); }
-    .filter-chip.active { background: var(--emerald-dim); color: var(--emerald); border-color: rgba(16,185,129,0.45); font-weight: 700; }
-    .domain-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 110px; overflow-y: auto; }
-    .domain-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-dim); }
-    .proposal-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-    .week-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-    .day-slot { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 125px; }
-    .day-slot.today { border-color: rgba(16,185,129,0.55); }
-    .meal-item { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-    .pantry-scroll { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
-    .pantry-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
-    .shop-group { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .filter-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      cursor: pointer;
+    }
+    .filter-chip:hover { color: var(--text); border-color: #3a4a6b; }
+    .filter-chip.active {
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      border-color: rgba(16,185,129,0.45);
+      font-weight: 700;
+    }
+
+    .domain-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+    .domain-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .domain-pill button {
+      border: none; background: transparent; padding: 0 2px;
+      color: var(--text-muted); font-size: 12px;
+    }
+    .domain-pill button:hover { color: var(--rose); background: transparent; }
+
+    .proposal-list { display: flex; flex-direction: column; gap: 10px; }
+    .proposal-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .proposal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .proposal-title { font-weight: 700; font-size: 14px; color: var(--text); }
+    .proposal-meta { font-size: 11px; color: var(--text-dim); display: flex; flex-wrap: wrap; gap: 8px; }
+    .proposal-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .day-slot {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 128px;
+    }
+    .day-slot.today { border-color: rgba(16,185,129,0.55); box-shadow: inset 0 0 0 1px rgba(16,185,129,0.2); }
+    .day-slot-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      border-bottom: 1px solid var(--border-soft);
+      padding-bottom: 6px;
+    }
+    .meal-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .meal-item-title { font-weight: 700; font-size: 12.5px; color: var(--text); line-height: 1.3; }
+    .meal-item-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+
+    .restock-dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .review-table {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .review-row {
+      display: grid;
+      grid-template-columns: 1fr 130px 115px 30px;
+      gap: 6px;
+      align-items: center;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 600px) {
+      .review-row { grid-template-columns: 1fr 1fr; }
+    }
+
+    .shop-group {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .shop-group-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--blue); }
     .shop-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; cursor: pointer; }
     .shop-check input { width: auto; accent-color: var(--emerald); }
     .shop-check.checked span { text-decoration: line-through; color: var(--text-muted); }
-    .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #1e293b; color: #f8fafc; border: 1px solid var(--border); padding: 10px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 600; z-index: 9999; display: none; }
+
+    .pantry-scroll {
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pantry-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      z-index: 9999;
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
     .toast.show { display: block; }
     .toast.error { background: #450a0a; border-color: #f43f5e; color: #fecdd3; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(5, 8, 15, 0.78);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 9000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 560px;
+      width: 100%;
+      max-height: 88vh;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
     .helper-text { font-size: 11.5px; color: var(--text-dim); }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .flex-row { display: flex; gap: 8px; align-items: center; }
@@ -85,217 +442,1674 @@
       <div class="brand">
         <div class="brand-icon">⚡</div>
         <div>
-          <div class="brand-title">MacroPulse <span class="badge badge-emerald">Meal Studio</span></div>
-          <div class="helper-text">Approved Recipe Vault • Cloud Sync + Google Calendar (5–6 PM)</div>
+          <div class="brand-title">
+            MacroPulse
+            <span class="badge badge-emerald">Meal Studio</span>
+            <span class="badge badge-blue mono">v3.1</span>
+          </div>
+          <div class="helper-text" id="statusSubtitle">Approved Recipe Vault • Airtable + Google Calendar (5–6 PM MT)</div>
         </div>
       </div>
-      <nav class="nav-tabs"><a href="index.html" class="nav-tab">📊 Macro Tracker</a><a href="planner.html" class="nav-tab active">🍽️ Meal Studio</a></nav>
-      <div class="flex-row"><span class="badge badge-emerald mono">● Synced</span><button id="btnRefreshAll" class="btn-sm">↻ Sync</button></div>
+
+      <nav class="nav-tabs" aria-label="Primary Views">
+        <a href="index.html" class="nav-tab">📊 Macro Tracker</a>
+        <a href="planner.html" class="nav-tab active">🍽️ Meal Studio</a>
+      </nav>
+
+      <div class="header-actions">
+        <span class="badge badge-emerald mono" id="syncStatusBadge">● Checking Keys</span>
+        <span class="badge badge-purple mono" id="modelBadge">gemini-3.5-flash-lite</span>
+        <button id="btnRefreshAll" class="btn-sm">↻ Sync Airtable</button>
+        <button id="btnOpenSettings" class="btn-sm">⚙️ Keys</button>
+      </div>
     </header>
 
     <div class="studio-grid">
       <div class="col-stack">
+        <!-- 1. Approved Websites & Recipe Importer -->
         <section class="card">
-          <div class="card-header"><div class="card-title">🛡️ Approved Recipe Websites (<span id="domainCount">0</span>)</div></div>
-          <div class="flex-row"><input type="text" id="newDomainInput" placeholder="Add approved domain (e.g. skinnytaste.com)" /><button id="btnAddDomain" class="btn-blue">Approve</button></div>
+          <div class="card-header">
+            <div class="card-title">🛡️ Approved Recipe Websites (<span id="domainCount">0</span>)</div>
+            <button id="btnToggleImporter" class="btn-sm btn-primary">+ Save / Import Recipe</button>
+          </div>
+          <p class="helper-text">AI meal generation only pulls from your approved domains below and your saved Airtable recipes.</p>
+          <div class="flex-row">
+            <input type="text" id="newDomainInput" placeholder="Add approved domain (e.g. skinnytaste.com)" />
+            <button id="btnAddDomain" class="btn-blue">Approve</button>
+          </div>
           <div class="domain-list" id="domainList"></div>
+
+          <div id="importerBox" style="display:none; border-top:1px solid var(--border); padding-top:12px; flex-direction:column; gap:8px;">
+            <div class="card-title" style="color:var(--emerald);">Import New Approved Recipe to Airtable</div>
+            <input type="url" id="importUrlInput" placeholder="Approved recipe URL (e.g. https://www.budgetbytes.com/...)" />
+            <textarea id="importTextInput" placeholder="Paste recipe ingredients/instructions or macros (optional if URL/photo is provided)..."></textarea>
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <input type="file" id="importRecipePhoto" accept="image/*" style="display:none;" />
+              <button id="btnImportRecipePhoto" class="btn-sm">📸 Snap / Upload Recipe Card</button>
+              <input type="date" id="importDateInput" style="width:auto;" title="Optional planned date" />
+              <button id="btnRunImport" class="btn-primary grow">✨ Parse & Save to Vault</button>
+            </div>
+            <div id="importPhotoStatus" class="helper-text"></div>
+          </div>
         </section>
 
+        <!-- 2. AI Meal Generator -->
         <section class="card">
-          <div class="card-header"><div class="card-title">🧠 Approved-Site Meal Generator</div><span class="badge badge-emerald" id="pantryCountBadge">0 In Stock</span></div>
-          <div class="mode-switch"><button class="mode-btn active" id="modeHaveBtn">🧊 Use What I Have</button><button class="mode-btn" id="modeCraveBtn">✨ Craving Something New</button></div>
-          <div id="craveInputWrap" style="display:none;"><input type="text" id="cravingPrompt" placeholder="What are you craving?" /></div>
-          <div class="row-2"><div><label class="helper-text">Target Date</label><input type="date" id="genTargetDate" /></div><div style="display:flex; align-items:flex-end;"><button id="btnGenerateMeals" class="btn-primary" style="width:100%; height:36px;">⚡ Generate 3 Ideas</button></div></div>
-          <div id="proposalList" style="display:flex; flex-direction:column; gap:10px;"></div>
+          <div class="card-header">
+            <div class="card-title">🧠 Approved-Site Meal Generator</div>
+            <span class="badge badge-emerald" id="pantryCountBadge">0 In Stock</span>
+          </div>
+
+          <div class="mode-switch">
+            <button class="mode-btn active" id="modeHaveBtn" data-mode="have">🧊 Use What I Have</button>
+            <button class="mode-btn" id="modeCraveBtn" data-mode="crave">✨ Craving Something New</button>
+          </div>
+
+          <div id="craveInputWrap" style="display:none;">
+            <input type="text" id="cravingPrompt" placeholder="What are you craving? e.g. 'creamy spicy chicken pasta' or '20-min sheet pan'" />
+          </div>
+          <div id="haveHelperText" class="helper-text">
+            Scans your Airtable <strong>Pantry</strong> inventory (prioritizing items expiring soon) and matches recipes strictly from your approved sites.
+          </div>
+
+          <div class="row-2">
+            <div>
+              <label class="helper-text">Target Date (5–6 PM MT)</label>
+              <input type="date" id="genTargetDate" />
+            </div>
+            <div style="display:flex; align-items:flex-end;">
+              <button id="btnGenerateMeals" class="btn-primary" style="width:100%; height:36px;">⚡ Generate 3 Ideas</button>
+            </div>
+          </div>
+
+          <div class="proposal-list" id="proposalList"></div>
         </section>
 
+        <!-- 3. Photo / Receipt Pantry Restock -->
         <section class="card">
-          <div class="card-header"><div class="card-title">🧾 Receipt PDF &amp; Photo Restock</div><span class="badge badge-amber">PDF + Vision Sync</span></div>
-          <div class="flex-row"><input type="file" id="receiptFileInput" accept="image/*,application/pdf" style="display:none;" /><button id="btnUploadReceipt" class="btn-primary grow">📄 Upload Receipt PDF or Photo</button></div>
-          <div class="helper-text" id="receiptStatus">Upload a grocery receipt PDF (Walmart, Instacart, etc.) or snap a fridge/receipt photo to auto-add food items to your Pantry.</div>
+          <div class="card-header">
+            <div class="card-title">🧾 Receipt & Photo Pantry Restock</div>
+            <span class="badge badge-amber">Vision Sync</span>
+          </div>
+          <p class="helper-text">Snap a Walmart/grocery receipt, upload a fridge photo, or paste a delivery screenshot (<span class="mono">Ctrl/Cmd+V</span>) to update your Airtable Pantry.</p>
+
+          <div class="restock-dropzone" id="restockDropzone">
+            <div class="mode-switch">
+              <button class="mode-btn active" id="restockAddMode" data-rmode="add">➕ Restock / Add to Pantry</button>
+              <button class="mode-btn" id="restockUseMode" data-rmode="remove">➖ Mark Used / Out</button>
+            </div>
+
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" style="display:none;" />
+              <input type="file" id="receiptFileInput" accept="image/*" style="display:none;" />
+              <button id="btnSnapReceipt" class="btn-primary grow">📸 Snap Receipt</button>
+              <button id="btnUploadReceipt" class="btn-blue grow">🖼️ Upload Photo</button>
+            </div>
+            <div class="helper-text" id="receiptPreviewLabel" style="text-align:center;">
+              Tip: You can also paste an image directly anywhere on this page.
+            </div>
+          </div>
+
+          <div id="receiptReviewSection" style="display:none; flex-direction:column; gap:8px;">
+            <div class="card-header">
+              <span class="card-title" style="color:var(--emerald);">Review Parsed Items (<span id="parsedCount">0</span>)</span>
+              <button id="btnClearParsed" class="btn-sm">Clear</button>
+            </div>
+            <div class="review-table" id="receiptReviewList"></div>
+            <button id="btnCommitPantry" class="btn-primary">✅ Apply Updates to Airtable Pantry</button>
+          </div>
         </section>
       </div>
 
       <div class="col-stack">
+        <!-- 4. Weekly Meal Schedule + Searchable Assign Vault -->
         <section class="card">
-          <div class="card-header"><div class="card-title">📅 Weekly Meal Plan</div><div class="flex-row"><button id="btnPrevWeek" class="btn-sm">◀</button><span class="mono" style="font-size:12px; font-weight:700;" id="weekRangeLabel">This Week</span><button id="btnNextWeek" class="btn-sm">▶</button></div></div>
-          <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px;">
-            <input type="text" id="vaultSearchInput" placeholder="Search saved recipes by protein (chicken, beef, turkey, cottage cheese) or title..." />
-            <div class="chip-row" id="proteinFilterChips">
-              <button class="filter-chip active" data-protein="all">All</button><button class="filter-chip" data-protein="chicken">🐔 Chicken</button><button class="filter-chip" data-protein="turkey">🦃 Turkey</button><button class="filter-chip" data-protein="beef">🥩 Beef</button><button class="filter-chip" data-protein="seafood">🦐 Seafood</button><button class="filter-chip" data-protein="dairy">🥚 Dairy / Eggs</button>
+          <div class="card-header">
+            <div class="card-title">📅 Weekly Meal Plan (Airtable + Google Calendar 5–6 PM MT)</div>
+            <div class="flex-row">
+              <button id="btnPrevWeek" class="btn-sm">◀</button>
+              <span class="mono" style="font-size:12px; font-weight:700;" id="weekRangeLabel">This Week</span>
+              <button id="btnNextWeek" class="btn-sm">▶</button>
             </div>
-            <div class="flex-row"><select id="vaultRecipeSelect" class="grow"></select><input type="date" id="assignDateInput" style="width:auto;" /><button id="btnAssignRecipe" class="btn-primary">+ Schedule</button></div>
           </div>
+
+          <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+            <div class="card-header">
+              <span class="card-title" style="color:var(--blue);">🔍 Search & Assign Approved Recipe</span>
+              <span class="helper-text mono" id="vaultMatchCount">0 recipes</span>
+            </div>
+
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <input type="text" id="vaultSearchInput" class="grow" placeholder="Search by protein (chicken, beef, turkey, cottage cheese), title, or site..." />
+              <button id="btnClearVaultFilter" class="btn-sm" style="display:none;">✕ Reset</button>
+            </div>
+
+            <div class="chip-row" id="proteinFilterChips">
+              <button class="filter-chip active" data-protein="all">All</button>
+              <button class="filter-chip" data-protein="chicken">🐔 Chicken</button>
+              <button class="filter-chip" data-protein="turkey">🦃 Turkey</button>
+              <button class="filter-chip" data-protein="beef">🥩 Beef</button>
+              <button class="filter-chip" data-protein="seafood">🦐 Shrimp / Fish</button>
+              <button class="filter-chip" data-protein="pork">🥓 Pork</button>
+              <button class="filter-chip" data-protein="dairy">🥚 Cottage Cheese / Yogurt / Eggs</button>
+              <button class="filter-chip" data-protein="high40">💪 40g+ Protein</button>
+            </div>
+
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <select id="vaultRecipeSelect" class="grow"></select>
+              <input type="date" id="assignDateInput" style="width:auto;" />
+              <button id="btnAssignRecipe" class="btn-primary">+ Schedule</button>
+              <button id="btnViewSelectedRecipe" class="btn-sm">👁️ View</button>
+            </div>
+          </div>
+
           <div class="week-grid" id="weekGrid"></div>
         </section>
 
+        <!-- 5. One-Click Weekly Shopping List -->
         <section class="card">
-          <div class="card-header"><div class="card-title">🛒 One-Click Weekly Shopping List</div><button id="btnBuildShoppingList" class="btn-primary btn-sm">⚡ Generate From Week</button></div>
-          <div id="shoppingListContainer" style="display:flex; flex-direction:column; gap:8px;"><div class="helper-text">Tap Generate From Week to build a grocery list minus your in-stock Pantry items.</div></div>
+          <div class="card-header">
+            <div class="card-title">🛒 One-Click Weekly Shopping List</div>
+            <div class="flex-row">
+              <button id="btnBuildShoppingList" class="btn-primary btn-sm">⚡ Generate From Week</button>
+              <button id="btnCopyShoppingList" class="btn-sm">📋 Copy List</button>
+            </div>
+          </div>
+          <p class="helper-text">Aggregates ingredients from this week's scheduled meals and automatically subtracts items already in your Airtable <strong>Pantry</strong>.</p>
+          <div id="shoppingListContainer" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="helper-text" style="padding:10px; background:var(--surface-2); border-radius:10px; text-align:center;">
+              Tap <strong>⚡ Generate From Week</strong> to build your Walmart grocery list minus on-hand pantry items.
+            </div>
+          </div>
         </section>
 
+        <!-- 6. Live Airtable Pantry Snapshot -->
         <section class="card">
-          <div class="card-header"><div class="card-title">🥫 Live Pantry Inventory (<span id="pantryTotalCount">0</span>)</div></div>
+          <div class="card-header">
+            <div class="card-title">🥫 Live Airtable Pantry Inventory (<span id="pantryTotalCount">0</span>)</div>
+            <input type="text" id="pantrySearchInput" placeholder="Filter pantry..." style="width:180px; padding:5px 9px; font-size:12px;" />
+          </div>
           <div class="pantry-scroll" id="pantryList"></div>
         </section>
       </div>
     </div>
   </div>
+
+  <!-- Recipe Detail Modal -->
+  <div class="modal-backdrop" id="recipeModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="modalRecipeTitle" style="font-size:16px; font-weight:800;">Recipe Details</h3>
+        <button id="btnCloseRecipeModal" class="btn-sm">✕</button>
+      </div>
+      <div id="modalRecipeMeta" class="helper-text"></div>
+      <div id="modalRecipeBody" style="white-space:pre-wrap; font-size:13px; background:var(--surface-2); padding:12px; border-radius:10px; border:1px solid var(--border);"></div>
+      <div class="flex-row" style="justify-content:flex-end; flex-wrap:wrap;">
+        <a id="modalRecipeLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">🔗 Open Source Site</a>
+        <a id="modalGcalLink" href="#" target="_blank" rel="noopener" class="btn btn-blue btn-sm">📅 Add to Google Calendar (5–6 PM MT)</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 style="font-size:16px; font-weight:800;">⚙️ Shared API Credentials</h3>
+        <button id="btnCloseSettings" class="btn-sm">✕</button>
+      </div>
+      <p class="helper-text" id="keyDiagnosticText">Automatically checks index.html storage & Setup URLs.</p>
+      <div>
+        <label class="helper-text">Google Gemini API Key</label>
+        <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
+      </div>
+      <div>
+        <label class="helper-text">Gemini Model Override (Free-Tier Safe)</label>
+        <input type="text" id="cfgGeminiModel" placeholder="gemini-3.5-flash-lite" />
+      </div>
+      <div>
+        <label class="helper-text">Airtable Personal Access Token (starts with pat...)</label>
+        <input type="password" id="cfgAirtablePat" placeholder="pat..." />
+      </div>
+      <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap;">
+        <button id="btnCopyPlannerSetupUrl" class="btn-blue btn-sm">🔗 Copy Mobile Setup URL</button>
+        <button id="btnSaveSettings" class="btn-primary">Save & Sync</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
     (function () {
       'use strict';
-      const CFG = window.MACROPULSE_CONFIG || {};
-      const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 
-      const state = { user: null, session: null, approvedDomains: ['budgetbytes.com', 'wellplated.com', 'flexibledietinglifestyle.com', 'thechunkychef.com', 'jenneatsgoood.com'], meals: [], pantry: [], weekOffset: 0, genMode: 'have', vaultQuery: '', vaultProtein: 'all' };
-      function localIsoDate(dt = new Date()) { return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`; }
-      function getWeekDates(offset = 0) { const now = new Date(); const diff = (now.getDay() === 0 ? -6 : 1 - now.getDay()) + offset * 7; const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff); return Array.from({ length: 7 }, (_, i) => localIsoDate(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i))); }
-      function showToast(msg, err = false) { const el = document.getElementById('toast'); el.textContent = msg; el.className = 'toast show' + (err ? ' error' : ''); clearTimeout(el._t); el._t = setTimeout(() => { el.className = 'toast'; }, 4000); }
-      function buildGcalUrl(title, dateIso, recipe, url) { const d = (dateIso || localIsoDate()).replace(/-/g, ''); const p = new URLSearchParams({ action: 'TEMPLATE', text: `Dinner: ${title}`, dates: `${d}T170000/${d}T180000`, details: `${url ? url + '\n\n' : ''}${recipe || ''}`.slice(0, 3000) }); return `https://calendar.google.com/calendar/render?${p.toString()}`; }
+      const AIRTABLE_BASE = 'appBAmHaLCTrL32zH';
+      const TABLE_MEALS = 'tblloeN2TQ2f1AwsG';
+      const TABLE_PANTRY = 'tblnmzmVoMPd86lCg';
 
-      async function loadAll() {
-        if (!state.user) return;
-        const [setRes, mealRes, panRes] = await Promise.all([
-          sb.from('user_settings').select('approved_domains').eq('user_id', state.user.id).maybeSingle(),
-          sb.from('meals_vault').select('*').eq('user_id', state.user.id).order('created_at', { ascending: false }),
-          sb.from('pantry_items').select('*').eq('user_id', state.user.id).order('name')
-        ]);
-        if (Array.isArray(setRes.data?.approved_domains)) state.approvedDomains = setRes.data.approved_domains;
-        state.meals = mealRes.data || []; state.pantry = panRes.data || [];
-        renderAll();
+      const DEFAULT_DOMAINS = [
+        'budgetbytes.com',
+        'wellplated.com',
+        'flexibledietinglifestyle.com',
+        'thechunkychef.com',
+        'jenneatsgoood.com',
+        'littlespicejar.com',
+        'iamafoodblog.com',
+        'lecremedelacrumb.com',
+        'asouthernsoul.com',
+        'domesticsuperhero.com',
+        'goboldwithbutter.com'
+      ];
+
+      const PANTRY_CATEGORIES = [
+        'Fresh Produce',
+        'Dairy',
+        'Frozen',
+        'Deli',
+        'Canned Goods',
+        'Baking',
+        'Snack',
+        'Beverage',
+        'Pantry staple'
+      ];
+
+      const LS_KEYS = {
+        geminiKey: ['mp_gemini_key', 'macropulse_gemini_key', 'geminiApiKey'],
+        geminiModel: ['mp_gemini_model', 'macropulse_gemini_model', 'geminiModel'],
+        airtablePat: ['mp_airtable_pat', 'macropulse_airtable_pat', 'airtablePat'],
+        approvedDomains: 'mp_approved_domains_v1',
+        cachedMeals: 'mp_studio_meals_v1',
+        cachedPantry: 'mp_studio_pantry_v1'
+      };
+
+      function cleanToken(val) {
+        return String(val || '')
+          .replace(/^Bearer\s+/i, '')
+          .replace(/[\r\n\t\s]+/g, '')
+          .trim();
       }
 
-      async function callAiProxy(payload) {
-        const token = state.session?.access_token; if (!token) throw new Error('Sign in on Macro Tracker first.');
-        const res = await fetch('/api/gemini', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }, body: JSON.stringify({ ...payload, jsonMode: true }) });
-        const data = await res.json(); if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`); return data.text;
+      // Scan all localStorage keys (including index.html's JSON config blobs) for credentials
+      function discoverCredentialsFromStorage() {
+        let foundPat = '';
+        let foundGemini = '';
+        let foundModel = '';
+
+        for (const k of LS_KEYS.airtablePat) {
+          const v = cleanToken(localStorage.getItem(k));
+          if (v && v.startsWith('pat')) { foundPat = v; break; }
+        }
+        for (const k of LS_KEYS.geminiKey) {
+          const v = cleanToken(localStorage.getItem(k));
+          if (v && v.startsWith('AIza')) { foundGemini = v; break; }
+        }
+        for (const k of LS_KEYS.geminiModel) {
+          const v = (localStorage.getItem(k) || '').trim();
+          if (v) { foundModel = v; break; }
+        }
+
+        // Also inspect every JSON object stored by index.html in localStorage
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          const raw = localStorage.getItem(key) || '';
+          if (!raw) continue;
+          if (!foundPat && /^pat[A-Za-z0-9._-]{20,}$/.test(cleanToken(raw))) {
+            foundPat = cleanToken(raw);
+          }
+          if (!foundGemini && /^AIza[A-Za-z0-9_-]{20,}$/.test(cleanToken(raw))) {
+            foundGemini = cleanToken(raw);
+          }
+          if (raw.startsWith('{')) {
+            try {
+              const obj = JSON.parse(raw);
+              for (const val of Object.values(obj)) {
+                if (typeof val === 'string') {
+                  const cv = cleanToken(val);
+                  if (!foundPat && cv.startsWith('pat') && cv.length > 25) foundPat = cv;
+                  if (!foundGemini && cv.startsWith('AIza') && cv.length > 25) foundGemini = cv;
+                }
+              }
+              if (!foundModel && typeof obj.model === 'string') foundModel = obj.model;
+              if (!foundModel && typeof obj.geminiModel === 'string') foundModel = obj.geminiModel;
+            } catch (_) {}
+          }
+        }
+
+        return { foundPat, foundGemini, foundModel };
+      }
+
+      function setSharedValue(keys, value) {
+        const clean = cleanToken(value);
+        for (const k of keys) {
+          if (clean) localStorage.setItem(k, clean);
+        }
+      }
+
+      // Ingest URL hash from either index.html (#cfg=...) or planner.html (#at=...&gk=...)
+      (function ingestHashParams() {
+        try {
+          const hash = window.location.hash.replace(/^#/, '');
+          if (!hash) return;
+          const params = new URLSearchParams(hash);
+          if (params.get('gk')) setSharedValue(LS_KEYS.geminiKey, params.get('gk'));
+          if (params.get('at')) setSharedValue(LS_KEYS.airtablePat, params.get('at'));
+          if (params.get('gm')) localStorage.setItem('mp_gemini_model', params.get('gm').trim());
+          if (params.get('cfg')) {
+            const decoded = JSON.parse(atob(decodeURIComponent(params.get('cfg'))));
+            for (const val of Object.values(decoded)) {
+              if (typeof val === 'string') {
+                const cv = cleanToken(val);
+                if (cv.startsWith('pat')) setSharedValue(LS_KEYS.airtablePat, cv);
+                if (cv.startsWith('AIza')) setSharedValue(LS_KEYS.geminiKey, cv);
+              }
+            }
+          }
+        } catch (_) {}
+      })();
+
+      const discovered = discoverCredentialsFromStorage();
+
+      const state = {
+        geminiKey: discovered.foundGemini,
+        geminiModel: sanitizeModelName(discovered.foundModel || 'gemini-3.5-flash-lite'),
+        airtablePat: discovered.foundPat,
+        approvedDomains: [],
+        meals: [],
+        pantry: [],
+        weekOffset: 0,
+        genMode: 'have',
+        restockMode: 'add',
+        parsedReceiptItems: [],
+        vaultQuery: '',
+        vaultProtein: 'all',
+        pendingImportImageB64: null,
+        pendingImportMime: null
+      };
+
+      function sanitizeModelName(raw) {
+        const clean = (raw || '').replace(/^models\//i, '').trim();
+        if (!clean || /image|imagen|tts|embedding|2\.5/i.test(clean)) {
+          return 'gemini-3.5-flash-lite';
+        }
+        return clean;
+      }
+
+      function updateSyncBadge(label, variant = 'emerald') {
+        const el = document.getElementById('syncStatusBadge');
+        el.textContent = label;
+        el.className = `badge badge-${variant} mono`;
+      }
+
+      function showToast(msg, isError = false) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.className = 'toast show' + (isError ? ' error' : '');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.className = 'toast'; }, 4500);
+      }
+
+      function localIsoDate(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function addDays(isoStr, days) {
+        const [y, m, d] = isoStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d + days);
+        return localIsoDate(dt);
+      }
+
+      function getWeekDates(offset = 0) {
+        const now = new Date();
+        const day = now.getDay();
+        const diffToMon = (day === 0 ? -6 : 1 - day) + offset * 7;
+        const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+        const arr = [];
+        for (let i = 0; i < 7; i++) {
+          const dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+          arr.push(localIsoDate(dt));
+        }
+        return arr;
+      }
+
+      function formatShortDate(iso) {
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      }
+
+      function extractDomain(url) {
+        if (!url) return '';
+        try {
+          return new URL(url.trim()).hostname.replace(/^www\./i, '').toLowerCase();
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function isUrlApproved(url) {
+        if (!url) return true;
+        const host = extractDomain(url);
+        if (!host) return false;
+        return state.approvedDomains.some(d => host === d || host.endsWith('.' + d));
+      }
+
+      function buildGoogleCalendarUrl({ title, dateIso, recipeText, sourceUrl, notes }) {
+        const cleanDate = (dateIso || localIsoDate()).replace(/-/g, '');
+        const startDt = `${cleanDate}T170000`;
+        const endDt = `${cleanDate}T180000`;
+        const eventTitle = `Dinner: ${title || 'Planned Meal'}`;
+        const detailsParts = [];
+        if (sourceUrl) detailsParts.push(`Recipe Link: ${sourceUrl}`);
+        if (notes) detailsParts.push(`Notes: ${notes}`);
+        if (recipeText) detailsParts.push(`\n${recipeText}`);
+        const details = detailsParts.join('\n').slice(0, 3500);
+
+        const params = new URLSearchParams({
+          action: 'TEMPLATE',
+          text: eventTitle,
+          dates: `${startDt}/${endDt}`,
+          ctz: 'America/Denver',
+          details: details
+        });
+        return `https://calendar.google.com/calendar/render?${params.toString()}`;
+      }
+
+      function loadDomains() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(LS_KEYS.approvedDomains) || 'null');
+          const set = new Set([...DEFAULT_DOMAINS, ...(Array.isArray(saved) ? saved : [])]);
+          state.meals.forEach(m => {
+            const d = extractDomain(m.sourceUrl);
+            if (d) set.add(d);
+          });
+          state.approvedDomains = Array.from(set).sort();
+          localStorage.setItem(LS_KEYS.approvedDomains, JSON.stringify(state.approvedDomains));
+        } catch (_) {
+          state.approvedDomains = [...DEFAULT_DOMAINS];
+        }
+      }
+
+      function renderDomains() {
+        const box = document.getElementById('domainList');
+        document.getElementById('domainCount').textContent = state.approvedDomains.length;
+        box.innerHTML = '';
+        state.approvedDomains.forEach(dom => {
+          const pill = document.createElement('span');
+          pill.className = 'domain-pill';
+          pill.innerHTML = `<span>${escapeHtml(dom)}</span>`;
+          const del = document.createElement('button');
+          del.textContent = '×';
+          del.title = 'Remove domain';
+          del.onclick = () => {
+            state.approvedDomains = state.approvedDomains.filter(d => d !== dom);
+            localStorage.setItem(LS_KEYS.approvedDomains, JSON.stringify(state.approvedDomains));
+            renderDomains();
+          };
+          pill.appendChild(del);
+          box.appendChild(pill);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      async function airtableFetchAll(tableId) {
+        const token = cleanToken(state.airtablePat);
+        if (!token) throw new Error('Missing Airtable PAT');
+        let records = [];
+        let offset = '';
+        do {
+          const url = `https://api.airtable.com/v0/${AIRTABLE_BASE}/${tableId}?pageSize=100${offset ? `&offset=${encodeURIComponent(offset)}` : ''}`;
+          const res = await fetch(url, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (!res.ok) {
+            let detail = '';
+            try {
+              const j = await res.json();
+              detail = j?.error?.message || j?.error?.type || '';
+            } catch (_) {}
+            throw new Error(`HTTP ${res.status}${detail ? ` (${detail})` : ''}`);
+          }
+          const data = await res.json();
+          records = records.concat(data.records || []);
+          offset = data.offset || '';
+        } while (offset);
+        return records;
+      }
+
+      async function syncFromAirtable(silent = false) {
+        const token = cleanToken(state.airtablePat);
+        if (!token || !token.startsWith('pat')) {
+          updateSyncBadge('● Add PAT in Keys', 'amber');
+          loadCachedData();
+          renderAll();
+          if (!silent) showToast('Tap ⚙️ Keys and paste your Airtable PAT (starts with pat...).', true);
+          return;
+        }
+        try {
+          updateSyncBadge('● Syncing...', 'blue');
+          const [mealRecs, pantryRecs] = await Promise.all([
+            airtableFetchAll(TABLE_MEALS),
+            airtableFetchAll(TABLE_PANTRY)
+          ]);
+
+          state.meals = mealRecs.map(r => {
+            const f = r.fields || {};
+            return {
+              id: r.id,
+              name: f['Name'] || 'Untitled Meal',
+              datePlanned: f['Date Planned'] || '',
+              sourceUrl: f['Source URL'] || '',
+              recipe: f['Recipe'] || '',
+              mealType: Array.isArray(f['Meal Type']) ? f['Meal Type'] : ['Dinner'],
+              notes: f['Meal Notes'] || ''
+            };
+          });
+
+          state.pantry = pantryRecs.map(r => {
+            const f = r.fields || {};
+            return {
+              id: r.id,
+              name: f['Name'] || '',
+              category: f['Category'] || 'Pantry staple',
+              expiry: f['Expiry'] || '',
+              lastUpdated: f['Last Updated'] || '',
+              notes: f['Notes'] || '',
+              status: f['Status'] || 'In Stock'
+            };
+          }).filter(p => p.name);
+
+          localStorage.setItem(LS_KEYS.cachedMeals, JSON.stringify(state.meals));
+          localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
+
+          loadDomains();
+          renderAll();
+          updateSyncBadge('● Synced', 'emerald');
+          if (!silent) showToast(`Synced ${state.meals.length} recipes & ${state.pantry.length} pantry items.`);
+        } catch (err) {
+          console.error(err);
+          updateSyncBadge('● Auth / Sync Error', 'rose');
+          loadCachedData();
+          renderAll();
+          showToast(`Airtable sync error: ${err.message}`, true);
+        }
+      }
+
+      function loadCachedData() {
+        try {
+          state.meals = JSON.parse(localStorage.getItem(LS_KEYS.cachedMeals) || '[]');
+          state.pantry = JSON.parse(localStorage.getItem(LS_KEYS.cachedPantry) || '[]');
+        } catch (_) {}
+        loadDomains();
+      }
+
+      async function createMealRecord(payload) {
+        const token = cleanToken(state.airtablePat);
+        if (!token) throw new Error('Missing Airtable PAT');
+        const fields = {
+          'Name': payload.name,
+          'Meal Type': payload.mealType || ['Dinner']
+        };
+        if (payload.datePlanned) fields['Date Planned'] = payload.datePlanned;
+        if (payload.sourceUrl) fields['Source URL'] = payload.sourceUrl;
+        if (payload.recipe) fields['Recipe'] = payload.recipe;
+        if (payload.notes) fields['Meal Notes'] = payload.notes;
+
+        const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_MEALS}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ typecast: true, records: [{ fields }] })
+        });
+        if (!res.ok) throw new Error(`Airtable create failed (${res.status})`);
+        return await res.json();
+      }
+
+      async function updateMealDate(recordId, newDate) {
+        const token = cleanToken(state.airtablePat);
+        if (!token) throw new Error('Missing Airtable PAT');
+        const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_MEALS}`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            typecast: true,
+            records: [{ id: recordId, fields: { 'Date Planned': newDate || null } }]
+          })
+        });
+        if (!res.ok) throw new Error(`Airtable update failed (${res.status})`);
+      }
+
+      async function callGemini({ prompt, imageBase64, imageMime, jsonMode = true }) {
+        const gKey = cleanToken(state.geminiKey);
+        if (!gKey) throw new Error('Add your Gemini API Key in ⚙️ Keys first.');
+        const candidates = [
+          sanitizeModelName(state.geminiModel),
+          'gemini-3.5-flash-lite',
+          'gemini-4-hydrogen'
+        ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+
+        const parts = [{ text: prompt }];
+        if (imageBase64 && imageMime) {
+          parts.push({ inlineData: { mimeType: imageMime, data: imageBase64 } });
+        }
+
+        const body = {
+          contents: [{ parts }],
+          generationConfig: {
+            temperature: 0.35,
+            ...(jsonMode ? { responseMimeType: 'application/json' } : {})
+          }
+        };
+
+        let lastErr = null;
+        for (const model of candidates) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(gKey)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body)
+            });
+            if (!res.ok) {
+              const errTxt = await res.text();
+              throw new Error(`[${model}] HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+            }
+            const data = await res.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (!text) throw new Error(`[${model}] Empty response`);
+            document.getElementById('modelBadge').textContent = model;
+            return text;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        throw lastErr || new Error('Gemini request failed');
+      }
+
+      function getUniqueVaultRecipes() {
+        const map = new Map();
+        const sorted = [...state.meals].sort((a, b) => {
+          const scoreA = (a.recipe ? 2 : 0) + (a.sourceUrl ? 1 : 0);
+          const scoreB = (b.recipe ? 2 : 0) + (b.sourceUrl ? 1 : 0);
+          return scoreB - scoreA;
+        });
+        sorted.forEach(m => {
+          const key = (m.name || '').trim().toLowerCase();
+          if (!key) return;
+          if (!map.has(key)) {
+            map.set(key, m);
+          } else {
+            const existing = map.get(key);
+            if (!existing.recipe && m.recipe) existing.recipe = m.recipe;
+            if (!existing.sourceUrl && m.sourceUrl) existing.sourceUrl = m.sourceUrl;
+            if (!existing.notes && m.notes) existing.notes = m.notes;
+          }
+        });
+        return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+      }
+
+      function extractProteinGrams(recipeObj) {
+        const blob = `${recipeObj.name} ${recipeObj.recipe} ${recipeObj.notes}`;
+        const m = blob.match(/(\d{2,3})\s*g\s*(?:protein|p\b)/i) || blob.match(/protein[:\s~]*(\d{2,3})\s*g/i);
+        return m ? parseInt(m[1], 10) : 0;
+      }
+
+      function matchesProteinCategory(recipeObj, cat) {
+        if (cat === 'all') return true;
+        const text = `${recipeObj.name} ${recipeObj.recipe} ${recipeObj.notes}`.toLowerCase();
+        if (cat === 'high40') return extractProteinGrams(recipeObj) >= 40;
+        if (cat === 'chicken') return /\b(chicken|rotisserie)\b/.test(text);
+        if (cat === 'turkey') return /\b(turkey)\b/.test(text);
+        if (cat === 'beef') return /\b(beef|steak|meatball|burger|sirloin)\b/.test(text);
+        if (cat === 'seafood') return /\b(shrimp|salmon|fish|tuna|cod|tilapia|crab)\b/.test(text);
+        if (cat === 'pork') return /\b(pork|bacon|ham|sausage|carnitas|tenderloin)\b/.test(text);
+        if (cat === 'dairy') return /\b(cottage cheese|greek yogurt|egg|eggs|egg whites|ricotta)\b/.test(text);
+        return true;
+      }
+
+      function renderVaultDropdown() {
+        const allRecipes = getUniqueVaultRecipes();
+        const q = state.vaultQuery.trim().toLowerCase();
+
+        const filtered = allRecipes.filter(r => {
+          if (!matchesProteinCategory(r, state.vaultProtein)) return false;
+          if (!q) return true;
+          const hay = `${r.name} ${r.recipe} ${r.notes} ${r.sourceUrl}`.toLowerCase();
+          return q.split(/\s+/).every(tok => hay.includes(tok));
+        });
+
+        document.getElementById('vaultMatchCount').textContent = `${filtered.length} of ${allRecipes.length} recipes`;
+        document.getElementById('btnClearVaultFilter').style.display = (q || state.vaultProtein !== 'all') ? 'inline-flex' : 'none';
+
+        const sel = document.getElementById('vaultRecipeSelect');
+        const prevVal = sel.value;
+        sel.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'No matching recipes — try clearing filters or generating above';
+          sel.appendChild(opt);
+          return;
+        }
+
+        filtered.forEach(r => {
+          const opt = document.createElement('option');
+          opt.value = r.id;
+          const pGrams = extractProteinGrams(r);
+          const dom = extractDomain(r.sourceUrl);
+          const badge = pGrams ? ` [${pGrams}g P]` : '';
+          const siteTag = dom ? ` (${dom})` : '';
+          opt.textContent = `${r.name}${badge}${siteTag}`;
+          sel.appendChild(opt);
+        });
+
+        if (prevVal && filtered.some(r => r.id === prevVal)) {
+          sel.value = prevVal;
+        }
+      }
+
+      function renderWeekGrid() {
+        const dates = getWeekDates(state.weekOffset);
+        const todayIso = localIsoDate();
+        document.getElementById('weekRangeLabel').textContent = `${formatShortDate(dates[0])} – ${formatShortDate(dates[6])}`;
+
+        const grid = document.getElementById('weekGrid');
+        grid.innerHTML = '';
+
+        dates.forEach(iso => {
+          const slot = document.createElement('div');
+          slot.className = 'day-slot' + (iso === todayIso ? ' today' : '');
+
+          const dayMeals = state.meals.filter(m => m.datePlanned === iso);
+
+          const head = document.createElement('div');
+          head.className = 'day-slot-head';
+          head.innerHTML = `<span>${formatShortDate(iso)}${iso === todayIso ? ' • TODAY' : ''}</span>`;
+          const quickBtn = document.createElement('button');
+          quickBtn.className = 'btn-sm';
+          quickBtn.style.padding = '2px 6px';
+          quickBtn.textContent = '+';
+          quickBtn.title = 'Assign selected recipe to this day';
+          quickBtn.onclick = () => {
+            document.getElementById('assignDateInput').value = iso;
+            document.getElementById('btnAssignRecipe').click();
+          };
+          head.appendChild(quickBtn);
+          slot.appendChild(head);
+
+          if (dayMeals.length === 0) {
+            const empty = document.createElement('div');
+            empty.className = 'helper-text';
+            empty.style.margin = 'auto 0';
+            empty.style.textAlign = 'center';
+            empty.textContent = 'No dinner scheduled';
+            slot.appendChild(empty);
+          } else {
+            dayMeals.forEach(meal => {
+              const card = document.createElement('div');
+              card.className = 'meal-item';
+
+              const pGrams = extractProteinGrams(meal);
+              const dom = extractDomain(meal.sourceUrl);
+              card.innerHTML = `
+                <div class="meal-item-title">${escapeHtml(meal.name)}</div>
+                <div class="helper-text">${pGrams ? `💪 ${pGrams}g P • ` : ''}${escapeHtml(dom || 'Saved Vault')}</div>
+              `;
+
+              const acts = document.createElement('div');
+              acts.className = 'meal-item-actions';
+
+              const viewBtn = document.createElement('button');
+              viewBtn.className = 'btn-sm';
+              viewBtn.textContent = 'Recipe';
+              viewBtn.onclick = () => openRecipeModal(meal);
+
+              const gcalBtn = document.createElement('a');
+              gcalBtn.className = 'btn btn-blue btn-sm';
+              gcalBtn.href = buildGoogleCalendarUrl({
+                title: meal.name,
+                dateIso: iso,
+                recipeText: meal.recipe,
+                sourceUrl: meal.sourceUrl,
+                notes: meal.notes
+              });
+              gcalBtn.target = '_blank';
+              gcalBtn.rel = 'noopener';
+              gcalBtn.textContent = '📅 GCal';
+
+              const rmBtn = document.createElement('button');
+              rmBtn.className = 'btn-sm btn-danger';
+              rmBtn.textContent = '×';
+              rmBtn.onclick = async () => {
+                try {
+                  await updateMealDate(meal.id, null);
+                  await syncFromAirtable(true);
+                  showToast('Removed from schedule (kept in Vault).');
+                } catch (e) {
+                  showToast(e.message, true);
+                }
+              };
+
+              acts.appendChild(viewBtn);
+              acts.appendChild(gcalBtn);
+              acts.appendChild(rmBtn);
+              card.appendChild(acts);
+              slot.appendChild(card);
+            });
+          }
+
+          grid.appendChild(slot);
+        });
+      }
+
+      function renderPantry() {
+        const q = (document.getElementById('pantrySearchInput').value || '').trim().toLowerCase();
+        const inStock = state.pantry.filter(p => !/out/i.test(p.status || ''));
+        document.getElementById('pantryCountBadge').textContent = `${inStock.length} In Stock`;
+        document.getElementById('pantryTotalCount').textContent = state.pantry.length;
+
+        const filtered = state.pantry.filter(p => {
+          if (!q) return true;
+          return `${p.name} ${p.category} ${p.notes}`.toLowerCase().includes(q);
+        });
+
+        const list = document.getElementById('pantryList');
+        list.innerHTML = '';
+        if (filtered.length === 0) {
+          list.innerHTML = '<div class="helper-text" style="padding:8px;">No pantry items match.</div>';
+          return;
+        }
+        filtered.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'pantry-row';
+          row.innerHTML = `
+            <div class="grow">
+              <strong>${escapeHtml(item.name)}</strong>
+              <span class="helper-text"> • ${escapeHtml(item.category)}${item.expiry ? ` • Exp ${escapeHtml(item.expiry)}` : ''}</span>
+            </div>
+            <span class="badge ${/out/i.test(item.status) ? 'badge-amber' : 'badge-emerald'}">${escapeHtml(item.status || 'In Stock')}</span>
+          `;
+          list.appendChild(row);
+        });
       }
 
       function renderAll() {
-        document.getElementById('domainCount').textContent = state.approvedDomains.length;
-        const dl = document.getElementById('domainList'); dl.innerHTML = '';
-        state.approvedDomains.forEach(dom => { const sp = document.createElement('span'); sp.className = 'domain-pill'; sp.textContent = dom; dl.appendChild(sp); });
-
-        const q = state.vaultQuery.toLowerCase();
-        const unique = Array.from(new Map(state.meals.map(m => [m.name.toLowerCase(), m])).values()).filter(m => { const hay = `${m.name} ${m.recipe} ${m.notes}`.toLowerCase(); if (state.vaultProtein !== 'all' && !hay.includes(state.vaultProtein)) return false; return !q || hay.includes(q); });
-        const sel = document.getElementById('vaultRecipeSelect');
-        sel.innerHTML = unique.length ? unique.map(m => `<option value="${m.id}">${m.name}</option>`).join('') : '<option value="">No saved recipes yet — generate above!</option>';
-
-        const dates = getWeekDates(state.weekOffset); document.getElementById('weekRangeLabel').textContent = `${dates[0]} – ${dates[6]}`;
-        const wg = document.getElementById('weekGrid'); wg.innerHTML = '';
-        dates.forEach(iso => {
-          const slot = document.createElement('div'); slot.className = 'day-slot' + (iso === localIsoDate() ? ' today' : '');
-          slot.innerHTML = `<div style="font-size:11px; font-weight:700; color:var(--text-dim);">${iso}</div>`;
-          state.meals.filter(m => m.date_planned === iso).forEach(m => {
-            const card = document.createElement('div'); card.className = 'meal-item'; card.innerHTML = `<div style="font-weight:700; font-size:12.5px;">${m.name}</div>`;
-            const row = document.createElement('div'); row.className = 'flex-row';
-            const gcal = document.createElement('a'); gcal.className = 'btn btn-blue btn-sm'; gcal.href = buildGcalUrl(m.name, iso, m.recipe, m.source_url); gcal.target = '_blank'; gcal.textContent = '📅 GCal';
-            const del = document.createElement('button'); del.className = 'btn-sm btn-danger'; del.textContent = '×'; del.onclick = async () => { await sb.from('meals_vault').update({ date_planned: null }).eq('id', m.id); await loadAll(); };
-            row.appendChild(gcal); row.appendChild(del); card.appendChild(row); slot.appendChild(card);
-          });
-          wg.appendChild(slot);
-        });
-
-        const inStock = state.pantry.filter(p => p.status !== 'Out of Stock');
-        document.getElementById('pantryCountBadge').textContent = `${inStock.length} In Stock`;
-        document.getElementById('pantryTotalCount').textContent = state.pantry.length;
-        document.getElementById('pantryList').innerHTML = state.pantry.map(p => `<div class="pantry-row"><span><strong>${p.name}</strong> • ${p.category}</span><span class="badge badge-emerald">${p.status}</span></div>`).join('');
+        renderDomains();
+        renderVaultDropdown();
+        renderWeekGrid();
+        renderPantry();
       }
 
-      sb.auth.onAuthStateChange(async (_evt, session) => { state.session = session; state.user = session?.user || null; if (!state.user) window.location.href = 'index.html'; else await loadAll(); });
-      const today = localIsoDate(); document.getElementById('genTargetDate').value = today; document.getElementById('assignDateInput').value = today;
-      document.getElementById('btnRefreshAll').onclick = loadAll;
-      document.getElementById('btnPrevWeek').onclick = () => { state.weekOffset--; renderAll(); };
-      document.getElementById('btnNextWeek').onclick = () => { state.weekOffset++; renderAll(); };
-      document.getElementById('vaultSearchInput').oninput = e => { state.vaultQuery = e.target.value; renderAll(); };
-      document.querySelectorAll('#proteinFilterChips .filter-chip').forEach(c => { c.onclick = () => { state.vaultProtein = c.dataset.protein; document.querySelectorAll('#proteinFilterChips .filter-chip').forEach(x => x.classList.remove('active')); c.classList.add('active'); renderAll(); }; });
-      document.getElementById('btnAddDomain').onclick = async () => { const clean = document.getElementById('newDomainInput').value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]; if (!clean) return; if (!state.approvedDomains.includes(clean)) { state.approvedDomains.push(clean); await sb.from('user_settings').upsert({ user_id: state.user.id, approved_domains: state.approvedDomains }); renderAll(); } document.getElementById('newDomainInput').value = ''; };
-      document.getElementById('modeHaveBtn').onclick = () => { state.genMode = 'have'; document.getElementById('modeHaveBtn').classList.add('active'); document.getElementById('modeCraveBtn').classList.remove('active'); document.getElementById('craveInputWrap').style.display = 'none'; };
-      document.getElementById('modeCraveBtn').onclick = () => { state.genMode = 'crave'; document.getElementById('modeCraveBtn').classList.add('active'); document.getElementById('modeHaveBtn').classList.remove('active'); document.getElementById('craveInputWrap').style.display = 'block'; };
+      function openRecipeModal(meal) {
+        document.getElementById('modalRecipeTitle').textContent = meal.name;
+        const dom = extractDomain(meal.sourceUrl);
+        document.getElementById('modalRecipeMeta').textContent = `${meal.datePlanned ? `Scheduled: ${formatShortDate(meal.datePlanned)} (5:00–6:00 PM MT) • ` : ''}${dom ? `Source: ${dom}` : 'Saved Vault Recipe'}`;
+        document.getElementById('modalRecipeBody').textContent = [meal.recipe, meal.notes ? `\nNotes / ADHD Hack:\n${meal.notes}` : ''].filter(Boolean).join('\n') || 'No detailed ingredients saved yet.';
 
-      document.getElementById('btnGenerateMeals').onclick = async () => {
-        const btn = document.getElementById('btnGenerateMeals'); btn.disabled = true; btn.textContent = '⏳ Thinking...';
+        const srcBtn = document.getElementById('modalRecipeLink');
+        if (meal.sourceUrl) {
+          srcBtn.href = meal.sourceUrl;
+          srcBtn.style.display = 'inline-flex';
+        } else {
+          srcBtn.style.display = 'none';
+        }
+
+        const gcalBtn = document.getElementById('modalGcalLink');
+        gcalBtn.href = buildGoogleCalendarUrl({
+          title: meal.name,
+          dateIso: meal.datePlanned || document.getElementById('assignDateInput').value || localIsoDate(),
+          recipeText: meal.recipe,
+          sourceUrl: meal.sourceUrl,
+          notes: meal.notes
+        });
+
+        document.getElementById('recipeModal').classList.add('open');
+      }
+
+      async function generateApprovedMeals() {
+        const btn = document.getElementById('btnGenerateMeals');
+        btn.disabled = true;
+        btn.textContent = '⏳ Thinking...';
+
         try {
-          const targetDate = document.getElementById('genTargetDate').value || today;
-          const pantryTxt = state.pantry.filter(p => p.status !== 'Out of Stock').map(p => p.name).join(', ');
-          const parsed = JSON.parse(await callAiProxy({ prompt: `Suggest 3 high-protein dinner recipes strictly from these approved websites: ${state.approvedDomains.join(', ')}. Mode: ${state.genMode === 'have' ? `Use pantry items (${pantryTxt})` : document.getElementById('cravingPrompt').value}. Return ONLY JSON: {"meals":[{"name":"Title","sourceUrl":"https://...","proteinGrams":42,"recipeMarkdown":"Ingredients & steps","adhdHack":"Quick prep note"}]}` }));
-          const box = document.getElementById('proposalList'); box.innerHTML = '';
-          (parsed.meals || []).forEach(m => {
-            const card = document.createElement('div'); card.className = 'proposal-card';
-            card.innerHTML = `<div style="font-weight:700;">${m.name} (${m.proteinGrams || 40}g P)</div><div class="helper-text">${m.adhdHack || ''}</div>`;
-            const save = document.createElement('button'); save.className = 'btn-primary btn-sm'; save.textContent = `📥 Save & Schedule (${targetDate})`;
-            save.onclick = async () => { await sb.from('meals_vault').insert({ user_id: state.user.id, name: m.name, date_planned: targetDate, source_url: m.sourceUrl || '', recipe: m.recipeMarkdown || '', notes: m.adhdHack || '' }); await loadAll(); showToast(`Scheduled "${m.name}"!`); };
-            card.appendChild(save); box.appendChild(card);
-          });
-        } catch (e) { showToast(e.message, true); } finally { btn.disabled = false; btn.textContent = '⚡ Generate 3 Ideas'; }
-      };
+          const targetDate = document.getElementById('genTargetDate').value || localIsoDate();
+          const craving = document.getElementById('cravingPrompt').value.trim();
+          const pantrySummary = state.pantry
+            .filter(p => !/out/i.test(p.status || ''))
+            .slice(0, 55)
+            .map(p => `${p.name} (${p.category}${p.expiry ? `, exp ${p.expiry}` : ''})`)
+            .join('; ');
 
-      document.getElementById('btnAssignRecipe').onclick = async () => { const id = document.getElementById('vaultRecipeSelect').value; const dt = document.getElementById('assignDateInput').value || today; const src = state.meals.find(m => m.id === id); if (!src) return; await sb.from('meals_vault').insert({ user_id: state.user.id, name: src.name, date_planned: dt, source_url: src.source_url, recipe: src.recipe, notes: src.notes }); await loadAll(); showToast(`Scheduled "${src.name}"!`); };
+          const vaultSummary = getUniqueVaultRecipes()
+            .slice(0, 45)
+            .map(r => `${r.name} [${r.sourceUrl || 'vault'}]`)
+            .join('; ');
 
-      document.getElementById('btnUploadReceipt').onclick = () => document.getElementById('receiptFileInput').click();
-      document.getElementById('receiptFileInput').onchange = async e => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
-        if (f.size > 15 * 1024 * 1024) {
-          showToast('File is larger than 15 MB. Please upload a smaller PDF or photo.', true);
-          e.target.value = '';
+          const prompt = `You are a high-protein family meal planner for a busy user targeting 130g protein/day (recomp).
+CRITICAL RULE: Every suggested meal MUST come strictly from one of these APPROVED WEBSITES:
+${state.approvedDomains.join(', ')}
+
+Mode: ${state.genMode === 'have' ? 'USE WHAT I HAVE (prioritize ingredients currently in Pantry)' : `CRAVING SOMETHING NEW ("${craving || 'high-protein easy dinner'}")`}
+
+Current Airtable Pantry Items:
+${pantrySummary || 'Chicken breast, lean ground beef, cottage cheese, Greek yogurt, Mission low-carb tortillas, broccoli, sweet potatoes, salsa verde'}
+
+Existing Saved Vault Recipes:
+${vaultSummary}
+
+Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic dinner recipes from the approved domains above:
+{
+  "meals": [
+    {
+      "name": "Exact Recipe Title",
+      "sourceDomain": "budgetbytes.com",
+      "sourceUrl": "https://www.budgetbytes.com/...",
+      "proteinGrams": 45,
+      "calories": 440,
+      "carbsGrams": 35,
+      "fatGrams": 12,
+      "matchedPantryItems": ["chicken breast", "salsa verde"],
+      "recipeMarkdown": "**Ingredients (4 servings):**\\n- ...\\n\\n**Method:**\\n1. ...\\n\\n**Recomp Serving:**\\n~440 kcal | 45g Protein | 35g Carbs | 12g Fat",
+      "adhdHack": "1-sentence low-friction prep note"
+    }
+  ]
+}`;
+
+          const raw = await callGemini({ prompt, jsonMode: true });
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed.meals) ? parsed.meals : [];
+          renderProposals(list, targetDate);
+        } catch (err) {
+          showToast(`Meal generation error: ${err.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '⚡ Generate 3 Ideas';
+        }
+      }
+
+      function renderProposals(meals, targetDate) {
+        const box = document.getElementById('proposalList');
+        box.innerHTML = '';
+        if (!meals.length) {
+          box.innerHTML = '<div class="helper-text">No meals returned. Try adjusting your prompt.</div>';
           return;
         }
-        const btn = document.getElementById('btnUploadReceipt');
-        const statusEl = document.getElementById('receiptStatus');
-        btn.disabled = true;
-        statusEl.textContent = isPdf ? `⏳ Reading PDF "${f.name}"...` : '⏳ Reading receipt/fridge photo...';
 
-        const r = new FileReader();
-        r.onload = async () => {
-          try {
-            const base64Data = r.result.split(',')[1];
-            const mimeType = isPdf ? 'application/pdf' : (f.type || 'image/jpeg');
-            const raw = await callAiProxy({
-              prompt: 'Extract all grocery food, beverage, and cooking ingredient items from this receipt PDF or photo. Ignore non-food items (paper products, toiletries, cleaning supplies, pet food, taxes, totals). Clean up abbreviated receipt names into clear readable names. Return ONLY JSON: {"items":[{"name":"Product Name","category":"Protein | Dairy | Produce | Pantry staple | Frozen"}]}',
-              imageBase64: base64Data,
-              imageMime: mimeType
-            });
-            const items = JSON.parse(raw).items || [];
-            if (items.length) {
-              await sb.from('pantry_items').insert(
-                items.map(it => ({
-                  user_id: state.user.id,
-                  name: it.name,
-                  category: it.category || 'Pantry staple',
-                  status: 'In Stock'
-                }))
-              );
-              await loadAll();
+        meals.forEach(m => {
+          const dom = extractDomain(m.sourceUrl) || (m.sourceDomain || '').toLowerCase();
+          const approved = state.approvedDomains.some(d => dom === d || dom.endsWith('.' + d));
+          if (!approved) return;
+
+          const card = document.createElement('div');
+          card.className = 'proposal-card';
+          card.innerHTML = `
+            <div class="proposal-top">
+              <div class="proposal-title">${escapeHtml(m.name)}</div>
+              <span class="badge badge-emerald mono">${m.proteinGrams || 40}g P</span>
+            </div>
+            <div class="proposal-meta">
+              <span>🌐 ${escapeHtml(dom)}</span>
+              <span>🔥 ${m.calories || 420} kcal</span>
+              ${m.matchedPantryItems?.length ? `<span>🧊 Uses: ${escapeHtml(m.matchedPantryItems.join(', '))}</span>` : ''}
+            </div>
+            <div class="helper-text">${escapeHtml(m.adhdHack || '')}</div>
+          `;
+
+          const acts = document.createElement('div');
+          acts.className = 'proposal-actions';
+
+          const saveBtn = document.createElement('button');
+          saveBtn.className = 'btn-primary btn-sm';
+          saveBtn.textContent = `📥 Save & Schedule (${formatShortDate(targetDate)})`;
+          saveBtn.onclick = async () => {
+            saveBtn.disabled = true;
+            try {
+              await createMealRecord({
+                name: m.name,
+                datePlanned: targetDate,
+                sourceUrl: m.sourceUrl,
+                recipe: m.recipeMarkdown,
+                notes: m.adhdHack,
+                mealType: ['Dinner']
+              });
+              await syncFromAirtable(true);
+              showToast(`Saved "${m.name}" to Airtable for ${formatShortDate(targetDate)}!`);
+            } catch (e) {
+              showToast(e.message, true);
+            } finally {
+              saveBtn.disabled = false;
             }
-            statusEl.textContent = items.length
-              ? `✅ Added ${items.length} food items from ${isPdf ? 'PDF' : 'photo'} to your Pantry!`
-              : '⚠️ No grocery food items were detected in that file.';
-            showToast(items.length ? `Added ${items.length} items to Pantry!` : 'No food items found.', !items.length);
-          } catch (err) {
-            statusEl.textContent = `❌ ${err.message}`;
-            showToast(err.message, true);
+          };
+
+          const gcalBtn = document.createElement('a');
+          gcalBtn.className = 'btn btn-blue btn-sm';
+          gcalBtn.href = buildGoogleCalendarUrl({
+            title: m.name,
+            dateIso: targetDate,
+            recipeText: m.recipeMarkdown,
+            sourceUrl: m.sourceUrl,
+            notes: m.adhdHack
+          });
+          gcalBtn.target = '_blank';
+          gcalBtn.rel = 'noopener';
+          gcalBtn.textContent = '📅 Google Calendar (5–6 PM MT)';
+
+          const viewBtn = document.createElement('button');
+          viewBtn.className = 'btn-sm';
+          viewBtn.textContent = '👁️ Preview';
+          viewBtn.onclick = () => openRecipeModal({
+            name: m.name,
+            datePlanned: targetDate,
+            sourceUrl: m.sourceUrl,
+            recipe: m.recipeMarkdown,
+            notes: m.adhdHack
+          });
+
+          acts.appendChild(saveBtn);
+          acts.appendChild(gcalBtn);
+          acts.appendChild(viewBtn);
+          card.appendChild(acts);
+          box.appendChild(card);
+        });
+      }
+
+      async function importApprovedRecipe() {
+        const urlVal = document.getElementById('importUrlInput').value.trim();
+        const textVal = document.getElementById('importTextInput').value.trim();
+        const dateVal = document.getElementById('importDateInput').value;
+
+        if (!urlVal && !textVal && !state.pendingImportImageB64) {
+          showToast('Paste an approved recipe URL, recipe text, or upload a photo.', true);
+          return;
+        }
+        if (urlVal && !isUrlApproved(urlVal)) {
+          const dom = extractDomain(urlVal);
+          showToast(`"${dom}" is not in your Approved Websites list yet. Approve the domain first!`, true);
+          return;
+        }
+
+        const btn = document.getElementById('btnRunImport');
+        btn.disabled = true;
+        btn.textContent = '⏳ Parsing...';
+
+        try {
+          const prompt = `Extract this recipe cleanly for a high-protein meal planner.
+URL: ${urlVal || 'None'}
+Text: ${textVal || 'See attached image'}
+
+Return ONLY JSON:
+{
+  "name": "Recipe Title",
+  "recipeMarkdown": "**Ingredients:**\\n- ...\\n\\n**Method:**\\n1. ...\\n\\n**Macros (Est. per serving):**\\n~420 kcal | 42g Protein | 32g Carbs | 12g Fat",
+  "adhdHack": "Short prep/cleanup shortcut"
+}`;
+          const raw = await callGemini({
+            prompt,
+            imageBase64: state.pendingImportImageB64,
+            imageMime: state.pendingImportMime,
+            jsonMode: true
+          });
+          const parsed = JSON.parse(raw);
+
+          if (urlVal) {
+            const d = extractDomain(urlVal);
+            if (d && !state.approvedDomains.includes(d)) {
+              state.approvedDomains.push(d);
+              localStorage.setItem(LS_KEYS.approvedDomains, JSON.stringify(state.approvedDomains));
+            }
+          }
+
+          await createMealRecord({
+            name: parsed.name || 'Imported Approved Recipe',
+            datePlanned: dateVal || '',
+            sourceUrl: urlVal,
+            recipe: parsed.recipeMarkdown || textVal,
+            notes: parsed.adhdHack || '',
+            mealType: ['Dinner']
+          });
+
+          document.getElementById('importUrlInput').value = '';
+          document.getElementById('importTextInput').value = '';
+          document.getElementById('importPhotoStatus').textContent = '';
+          state.pendingImportImageB64 = null;
+          state.pendingImportMime = null;
+
+          await syncFromAirtable(true);
+          showToast(`Saved "${parsed.name}" to your Approved Vault!`);
+        } catch (e) {
+          showToast(`Import error: ${e.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '✨ Parse & Save to Vault';
+        }
+      }
+
+      function fileToResizedBase64(file, maxDim = 1600) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              let { width, height } = img;
+              if (width > maxDim || height > maxDim) {
+                if (width > height) {
+                  height = Math.round((height * maxDim) / width);
+                  width = maxDim;
+                } else {
+                  width = Math.round((width * maxDim) / height);
+                  height = maxDim;
+                }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+              const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+              resolve({ base64: dataUrl.split(',')[1], mime: 'image/jpeg' });
+            };
+            img.onerror = reject;
+            img.src = reader.result;
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function processReceiptImage(file) {
+        if (!file) return;
+        const label = document.getElementById('receiptPreviewLabel');
+        label.textContent = `⏳ Reading "${file.name || 'receipt photo'}" with Gemini Vision...`;
+
+        try {
+          const { base64, mime } = await fileToResizedBase64(file, 1600);
+          const today = localIsoDate();
+          const prompt = `Analyze this grocery receipt, delivery order screenshot, or fridge/pantry photo.
+Extract all food/grocery items (ignore taxes, subtotals, store headers, bags, and non-food household items).
+Expand abbreviated receipt codes (e.g. "GV FF COT CHS" -> "Great Value Fat-Free Cottage Cheese").
+Today's date is ${today}. Estimate a realistic Expiry date (YYYY-MM-DD) for each item.
+
+Return ONLY valid JSON:
+{
+  "items": [
+    {
+      "name": "Clean Product Name + Size if visible",
+      "category": "One of: Fresh Produce, Dairy, Frozen, Deli, Canned Goods, Baking, Snack, Beverage, Pantry staple",
+      "expiry": "YYYY-MM-DD"
+    }
+  ]
+}`;
+          const raw = await callGemini({ prompt, imageBase64: base64, imageMime: mime, jsonMode: true });
+          const parsed = JSON.parse(raw);
+          state.parsedReceiptItems = (parsed.items || []).map(it => ({
+            name: it.name || 'Grocery Item',
+            category: PANTRY_CATEGORIES.includes(it.category) ? it.category : 'Pantry staple',
+            expiry: it.expiry || addDays(today, 14)
+          }));
+
+          label.textContent = `✅ Extracted ${state.parsedReceiptItems.length} grocery items — review below before syncing.`;
+          renderReceiptReview();
+        } catch (err) {
+          label.textContent = 'Failed to parse image. Try a clearer photo or check Gemini Key.';
+          showToast(`Receipt parse error: ${err.message}`, true);
+        }
+      }
+
+      function renderReceiptReview() {
+        const sec = document.getElementById('receiptReviewSection');
+        const list = document.getElementById('receiptReviewList');
+        document.getElementById('parsedCount').textContent = state.parsedReceiptItems.length;
+
+        if (!state.parsedReceiptItems.length) {
+          sec.style.display = 'none';
+          return;
+        }
+        sec.style.display = 'flex';
+        list.innerHTML = '';
+
+        state.parsedReceiptItems.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'review-row';
+
+          const nameIn = document.createElement('input');
+          nameIn.type = 'text';
+          nameIn.value = item.name;
+          nameIn.onchange = () => { state.parsedReceiptItems[idx].name = nameIn.value; };
+
+          const catSel = document.createElement('select');
+          PANTRY_CATEGORIES.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c;
+            opt.textContent = c;
+            if (c === item.category) opt.selected = true;
+            catSel.appendChild(opt);
+          });
+          catSel.onchange = () => { state.parsedReceiptItems[idx].category = catSel.value; };
+
+          const expIn = document.createElement('input');
+          expIn.type = 'date';
+          expIn.value = item.expiry;
+          expIn.onchange = () => { state.parsedReceiptItems[idx].expiry = expIn.value; };
+
+          const rmBtn = document.createElement('button');
+          rmBtn.className = 'btn-sm btn-danger';
+          rmBtn.textContent = '×';
+          rmBtn.onclick = () => {
+            state.parsedReceiptItems.splice(idx, 1);
+            renderReceiptReview();
+          };
+
+          row.appendChild(nameIn);
+          row.appendChild(catSel);
+          row.appendChild(expIn);
+          row.appendChild(rmBtn);
+          list.appendChild(row);
+        });
+      }
+
+      async function commitParsedReceiptToAirtable() {
+        const token = cleanToken(state.airtablePat);
+        if (!token) {
+          showToast('Add your Airtable PAT in ⚙️ Keys first.', true);
+          return;
+        }
+        if (!state.parsedReceiptItems.length) return;
+
+        const btn = document.getElementById('btnCommitPantry');
+        btn.disabled = true;
+        btn.textContent = '⏳ Updating Airtable Pantry...';
+
+        try {
+          const today = localIsoDate();
+          const newStatus = state.restockMode === 'add' ? 'In Stock' : 'Out of Stock';
+          const toUpdate = [];
+          const toCreate = [];
+
+          state.parsedReceiptItems.forEach(item => {
+            const norm = item.name.trim().toLowerCase();
+            const match = state.pantry.find(p => {
+              const pn = p.name.toLowerCase();
+              return pn === norm || pn.includes(norm) || norm.includes(pn);
+            });
+
+            if (match) {
+              toUpdate.push({
+                id: match.id,
+                fields: {
+                  'Status': newStatus,
+                  'Last Updated': today,
+                  ...(state.restockMode === 'add' && item.expiry ? { 'Expiry': item.expiry } : {})
+                }
+              });
+            } else if (state.restockMode === 'add') {
+              toCreate.push({
+                fields: {
+                  'Name': item.name.trim(),
+                  'Category': item.category,
+                  'Status': 'In Stock',
+                  'Last Updated': today,
+                  ...(item.expiry ? { 'Expiry': item.expiry } : {})
+                }
+              });
+            }
+          });
+
+          for (let i = 0; i < toUpdate.length; i += 10) {
+            const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ typecast: true, records: toUpdate.slice(i, i + 10) })
+            });
+            if (!res.ok) throw new Error(`Pantry update failed (${res.status})`);
+          }
+
+          for (let i = 0; i < toCreate.length; i += 10) {
+            const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
+              method: 'POST',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ typecast: true, records: toCreate.slice(i, i + 10) })
+            });
+            if (!res.ok) throw new Error(`Pantry create failed (${res.status})`);
+          }
+
+          state.parsedReceiptItems = [];
+          renderReceiptReview();
+          await syncFromAirtable(true);
+          showToast(`Pantry updated! (${toUpdate.length} updated, ${toCreate.length} added)`);
+        } catch (err) {
+          showToast(`Pantry sync error: ${err.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '✅ Apply Updates to Airtable Pantry';
+        }
+      }
+
+      async function buildWeeklyShoppingList() {
+        const dates = getWeekDates(state.weekOffset);
+        const weekMeals = state.meals.filter(m => dates.includes(m.datePlanned));
+        const container = document.getElementById('shoppingListContainer');
+
+        if (!weekMeals.length) {
+          container.innerHTML = '<div class="helper-text" style="padding:10px;">No meals scheduled for this week yet. Schedule dinners above first!</div>';
+          return;
+        }
+
+        const btn = document.getElementById('btnBuildShoppingList');
+        btn.disabled = true;
+        btn.textContent = '⏳ Building...';
+
+        try {
+          const inStockNames = state.pantry
+            .filter(p => !/out/i.test(p.status || ''))
+            .map(p => p.name)
+            .join(', ');
+
+          const mealsBlob = weekMeals
+            .map(m => `MEAL (${m.datePlanned}): ${m.name}\n${m.recipe || ''}`)
+            .join('\n---\n');
+
+          const prompt = `Build a consolidated weekly Walmart grocery shopping list for these scheduled meals:
+${mealsBlob}
+
+SUBTRACT / EXCLUDE items that the user ALREADY HAS IN STOCK in their Pantry:
+${inStockNames || 'None'}
+
+Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
+{
+  "aisles": [
+    { "name": "Produce & Greens", "items": ["2 zucchini", "1 bunch cilantro"] },
+    { "name": "Meat & Deli", "items": ["2 lbs boneless skinless chicken breasts"] },
+    { "name": "Dairy & Refrigerated", "items": ["1 tub nonfat Greek yogurt"] },
+    { "name": "Pantry, Frozen & Canned", "items": ["1 jar salsa verde"] }
+  ],
+  "alreadyOnHand": ["Items skipped because they are already in Pantry"]
+}`;
+
+          const raw = await callGemini({ prompt, jsonMode: true });
+          const parsed = JSON.parse(raw);
+          container.innerHTML = '';
+
+          (parsed.aisles || []).forEach(aisle => {
+            if (!aisle.items?.length) return;
+            const grp = document.createElement('div');
+            grp.className = 'shop-group';
+            grp.innerHTML = `<div class="shop-group-title">${escapeHtml(aisle.name)}</div>`;
+            aisle.items.forEach(it => {
+              const lbl = document.createElement('label');
+              lbl.className = 'shop-check';
+              const cb = document.createElement('input');
+              cb.type = 'checkbox';
+              cb.onchange = () => lbl.classList.toggle('checked', cb.checked);
+              const sp = document.createElement('span');
+              sp.textContent = it;
+              lbl.appendChild(cb);
+              lbl.appendChild(sp);
+              grp.appendChild(lbl);
+            });
+            container.appendChild(grp);
+          });
+
+          if (parsed.alreadyOnHand?.length) {
+            const note = document.createElement('div');
+            note.className = 'helper-text';
+            note.textContent = `✅ Auto-subtracted from Pantry: ${parsed.alreadyOnHand.join(', ')}`;
+            container.appendChild(note);
+          }
+        } catch (err) {
+          showToast(`Shopping list error: ${err.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '⚡ Generate From Week';
+        }
+      }
+
+      function initEvents() {
+        const today = localIsoDate();
+        document.getElementById('genTargetDate').value = today;
+        document.getElementById('assignDateInput').value = today;
+        document.getElementById('modelBadge').textContent = state.geminiModel;
+
+        document.getElementById('btnRefreshAll').onclick = () => syncFromAirtable(false);
+
+        document.getElementById('btnOpenSettings').onclick = () => {
+          document.getElementById('cfgGeminiKey').value = state.geminiKey;
+          document.getElementById('cfgGeminiModel').value = state.geminiModel;
+          document.getElementById('cfgAirtablePat').value = state.airtablePat;
+          const diag = state.airtablePat
+            ? `Detected Airtable PAT: ${state.airtablePat.slice(0, 7)}... (${state.airtablePat.length} chars)`
+            : 'No Airtable PAT saved in this browser yet.';
+          document.getElementById('keyDiagnosticText').textContent = diag;
+          document.getElementById('settingsModal').classList.add('open');
+        };
+        document.getElementById('btnCloseSettings').onclick = () => {
+          document.getElementById('settingsModal').classList.remove('open');
+        };
+        document.getElementById('btnCopyPlannerSetupUrl').onclick = () => {
+          const g = cleanToken(document.getElementById('cfgGeminiKey').value || state.geminiKey);
+          const a = cleanToken(document.getElementById('cfgAirtablePat').value || state.airtablePat);
+          const m = sanitizeModelName(document.getElementById('cfgGeminiModel').value || state.geminiModel);
+          const baseUrl = window.location.href.split('#')[0];
+          const url = `${baseUrl}#at=${encodeURIComponent(a)}&gk=${encodeURIComponent(g)}&gm=${encodeURIComponent(m)}`;
+          navigator.clipboard.writeText(url);
+          showToast('Copied Setup URL! Open on any device to auto-load keys.');
+        };
+        document.getElementById('btnSaveSettings').onclick = () => {
+          state.geminiKey = cleanToken(document.getElementById('cfgGeminiKey').value);
+          state.geminiModel = sanitizeModelName(document.getElementById('cfgGeminiModel').value);
+          state.airtablePat = cleanToken(document.getElementById('cfgAirtablePat').value);
+
+          setSharedValue(LS_KEYS.geminiKey, state.geminiKey);
+          localStorage.setItem('mp_gemini_model', state.geminiModel);
+          setSharedValue(LS_KEYS.airtablePat, state.airtablePat);
+
+          document.getElementById('modelBadge').textContent = state.geminiModel;
+          document.getElementById('settingsModal').classList.remove('open');
+          syncFromAirtable(false);
+        };
+
+        document.getElementById('btnAddDomain').onclick = () => {
+          const raw = document.getElementById('newDomainInput').value.trim().toLowerCase();
+          const clean = raw.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
+          if (!clean || !clean.includes('.')) {
+            showToast('Enter a valid domain like budgetbytes.com', true);
+            return;
+          }
+          if (!state.approvedDomains.includes(clean)) {
+            state.approvedDomains.push(clean);
+            state.approvedDomains.sort();
+            localStorage.setItem(LS_KEYS.approvedDomains, JSON.stringify(state.approvedDomains));
+            renderDomains();
+          }
+          document.getElementById('newDomainInput').value = '';
+          showToast(`Approved ${clean}`);
+        };
+
+        document.getElementById('btnToggleImporter').onclick = () => {
+          const box = document.getElementById('importerBox');
+          box.style.display = box.style.display === 'none' ? 'flex' : 'none';
+        };
+        document.getElementById('btnImportRecipePhoto').onclick = () => {
+          document.getElementById('importRecipePhoto').click();
+        };
+        document.getElementById('importRecipePhoto').onchange = async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const res = await fileToResizedBase64(f, 1400);
+          state.pendingImportImageB64 = res.base64;
+          state.pendingImportMime = res.mime;
+          document.getElementById('importPhotoStatus').textContent = `📎 Attached recipe photo: ${f.name}`;
+        };
+        document.getElementById('btnRunImport').onclick = importApprovedRecipe;
+
+        document.getElementById('modeHaveBtn').onclick = () => {
+          state.genMode = 'have';
+          document.getElementById('modeHaveBtn').classList.add('active');
+          document.getElementById('modeCraveBtn').classList.remove('active');
+          document.getElementById('craveInputWrap').style.display = 'none';
+          document.getElementById('haveHelperText').style.display = 'block';
+        };
+        document.getElementById('modeCraveBtn').onclick = () => {
+          state.genMode = 'crave';
+          document.getElementById('modeCraveBtn').classList.add('active');
+          document.getElementById('modeHaveBtn').classList.remove('active');
+          document.getElementById('craveInputWrap').style.display = 'block';
+          document.getElementById('haveHelperText').style.display = 'none';
+        };
+        document.getElementById('btnGenerateMeals').onclick = generateApprovedMeals;
+
+        document.getElementById('restockAddMode').onclick = () => {
+          state.restockMode = 'add';
+          document.getElementById('restockAddMode').classList.add('active');
+          document.getElementById('restockUseMode').classList.remove('active');
+        };
+        document.getElementById('restockUseMode').onclick = () => {
+          state.restockMode = 'remove';
+          document.getElementById('restockUseMode').classList.add('active');
+          document.getElementById('restockAddMode').classList.remove('active');
+        };
+        document.getElementById('btnSnapReceipt').onclick = () => {
+          document.getElementById('receiptCameraInput').click();
+        };
+        document.getElementById('btnUploadReceipt').onclick = () => {
+          document.getElementById('receiptFileInput').click();
+        };
+        document.getElementById('receiptCameraInput').onchange = (e) => processReceiptImage(e.target.files?.[0]);
+        document.getElementById('receiptFileInput').onchange = (e) => processReceiptImage(e.target.files?.[0]);
+        document.getElementById('btnClearParsed').onclick = () => {
+          state.parsedReceiptItems = [];
+          renderReceiptReview();
+        };
+        document.getElementById('btnCommitPantry').onclick = commitParsedReceiptToAirtable;
+
+        window.addEventListener('paste', (e) => {
+          const items = e.clipboardData?.items || [];
+          for (const it of items) {
+            if (it.type && it.type.startsWith('image/')) {
+              const file = it.getAsFile();
+              if (file) processReceiptImage(file);
+              break;
+            }
+          }
+        });
+
+        document.getElementById('vaultSearchInput').oninput = (e) => {
+          state.vaultQuery = e.target.value;
+          renderVaultDropdown();
+        };
+        document.getElementById('btnClearVaultFilter').onclick = () => {
+          state.vaultQuery = '';
+          state.vaultProtein = 'all';
+          document.getElementById('vaultSearchInput').value = '';
+          document.querySelectorAll('#proteinFilterChips .filter-chip').forEach(c => {
+            c.classList.toggle('active', c.dataset.protein === 'all');
+          });
+          renderVaultDropdown();
+        };
+        document.querySelectorAll('#proteinFilterChips .filter-chip').forEach(chip => {
+          chip.onclick = () => {
+            state.vaultProtein = chip.dataset.protein;
+            document.querySelectorAll('#proteinFilterChips .filter-chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            renderVaultDropdown();
+          };
+        });
+
+        document.getElementById('btnPrevWeek').onclick = () => { state.weekOffset--; renderWeekGrid(); };
+        document.getElementById('btnNextWeek').onclick = () => { state.weekOffset++; renderWeekGrid(); };
+
+        document.getElementById('btnAssignRecipe').onclick = async () => {
+          const recId = document.getElementById('vaultRecipeSelect').value;
+          const dateIso = document.getElementById('assignDateInput').value || localIsoDate();
+          const sourceMeal = state.meals.find(m => m.id === recId);
+          if (!sourceMeal) {
+            showToast('Select a recipe first.', true);
+            return;
+          }
+
+          const btn = document.getElementById('btnAssignRecipe');
+          btn.disabled = true;
+          try {
+            if (!sourceMeal.datePlanned) {
+              await updateMealDate(sourceMeal.id, dateIso);
+            } else {
+              await createMealRecord({
+                name: sourceMeal.name,
+                datePlanned: dateIso,
+                sourceUrl: sourceMeal.sourceUrl,
+                recipe: sourceMeal.recipe,
+                notes: sourceMeal.notes,
+                mealType: sourceMeal.mealType
+              });
+            }
+            await syncFromAirtable(true);
+            showToast(`Scheduled "${sourceMeal.name}" for ${formatShortDate(dateIso)}!`);
+          } catch (e) {
+            showToast(e.message, true);
           } finally {
             btn.disabled = false;
-            e.target.value = '';
           }
         };
-        r.onerror = () => {
-          btn.disabled = false;
-          e.target.value = '';
-          showToast('Could not read the selected file.', true);
-        };
-        r.readAsDataURL(f);
-      };
 
-      document.getElementById('btnBuildShoppingList').onclick = async () => {
-        const dates = getWeekDates(state.weekOffset); const weekMeals = state.meals.filter(m => dates.includes(m.date_planned)); if (!weekMeals.length) return showToast('Schedule meals this week first!', true);
-        const items = JSON.parse(await callAiProxy({ prompt: `Build a consolidated grocery shopping list for: ${weekMeals.map(m => `${m.name}: ${m.recipe}`).join('\n')}. Subtract items already in stock: ${state.pantry.filter(p => p.status !== 'Out of Stock').map(p => p.name).join(', ')}. Return ONLY JSON: {"items":["2 lbs chicken breast","1 tub Greek yogurt"]}` })).items || [];
-        document.getElementById('shoppingListContainer').innerHTML = '<div class="shop-group">' + items.map(i => `<label class="shop-check"><input type="checkbox" onchange="this.parentElement.classList.toggle('checked', this.checked)" /><span>${i}</span></label>`).join('') + '</div>';
-      };
+        document.getElementById('btnViewSelectedRecipe').onclick = () => {
+          const recId = document.getElementById('vaultRecipeSelect').value;
+          const meal = state.meals.find(m => m.id === recId);
+          if (meal) openRecipeModal(meal);
+        };
+
+        document.getElementById('btnCloseRecipeModal').onclick = () => {
+          document.getElementById('recipeModal').classList.remove('open');
+        };
+
+        document.getElementById('btnBuildShoppingList').onclick = buildWeeklyShoppingList;
+        document.getElementById('btnCopyShoppingList').onclick = () => {
+          const lines = [];
+          document.querySelectorAll('#shoppingListContainer .shop-group').forEach(g => {
+            const title = g.querySelector('.shop-group-title')?.textContent || '';
+            lines.push(`\n${title}`);
+            g.querySelectorAll('.shop-check').forEach(lbl => {
+              const checked = lbl.querySelector('input')?.checked;
+              const txt = lbl.querySelector('span')?.textContent || '';
+              if (!checked && txt) lines.push(`- [ ] ${txt}`);
+            });
+          });
+          if (!lines.length) {
+            showToast('Generate a shopping list first.', true);
+            return;
+          }
+          navigator.clipboard.writeText(lines.join('\n').trim());
+          showToast('Shopping list copied to clipboard!');
+        };
+
+        document.getElementById('pantrySearchInput').oninput = renderPantry;
+      }
+
+      initEvents();
+      loadCachedData();
+      renderAll();
+      syncFromAirtable(true);
     })();
   </script>
 </body>
