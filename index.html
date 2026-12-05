@@ -1377,6 +1377,95 @@ Return ONLY valid JSON:
         }
       }
 
+      let lastCelebratedDate = null;
+
+      function renderDopamineEngine(todayTot) {
+        const pGoal = Math.max(1, Number(state.targets.protein) || 130);
+        const hitThreshold = pGoal * 0.9; // 90% counts as a win so perfectionism never kills momentum
+
+        // 1. 7-Day Forgetting-Proof Protein Tokens
+        const dotsWrap = document.getElementById('weeklyTokenDots');
+        if (dotsWrap) {
+          dotsWrap.innerHTML = '';
+          let weeklyTokens = 0;
+          for (let i = 6; i >= 0; i--) {
+            const iso = addDays(state.activeDate, -i);
+            const dObj = getDayObj(iso);
+            const dTot = computeDayTotals(dObj);
+            const isHit = dTot.protein >= hitThreshold;
+            const isLogged = dTot.calories > 0;
+            if (isHit) weeklyTokens++;
+
+            const [yy, mm, dd] = iso.split('-').map(Number);
+            const dayShort = i === 0 ? 'Today' : new Date(yy, mm - 1, dd).toLocaleDateString('en-US', { weekday: 'short' });
+            const dot = document.createElement('div');
+            dot.className = 'token-dot' + (isHit ? ' hit' : isLogged ? ' logged' : '');
+            dot.innerHTML = `<div>${dayShort}</div><div style="font-size:13px; margin-top:2px;">${isHit ? '⚡' : isLogged ? '✓' : '·'}</div>`;
+            dotsWrap.appendChild(dot);
+          }
+          document.getElementById('weeklyTokenBadge').textContent = `${weeklyTokens} / 7 Tokens`;
+        }
+
+        // 2. Grace-Period Streak (allows 1 missed day without resetting!) + Total Stats
+        const allDates = Object.keys(state.days).sort();
+        let totalLoggedDays = 0;
+        let totalProteinHits = 0;
+        let totalWeighIns = 0;
+
+        allDates.forEach(iso => {
+          const d = state.days[iso];
+          const t = computeDayTotals(d);
+          if (t.calories > 0) totalLoggedDays++;
+          if (t.protein >= hitThreshold) totalProteinHits++;
+          if (typeof d.scaleWeight === 'number' && d.scaleWeight > 0) totalWeighIns++;
+        });
+
+        let streak = 0;
+        let missedGraceUsed = false;
+        for (let offset = 0; offset < 90; offset++) {
+          const checkIso = addDays(localIsoDate(), -offset);
+          const cTot = computeDayTotals(getDayObj(checkIso));
+          if (cTot.calories > 0) {
+            streak++;
+          } else if (offset === 0) {
+            continue; // Today isn't over yet
+          } else if (!missedGraceUsed) {
+            missedGraceUsed = true; // 1-day ADHD grace shield!
+          } else {
+            break;
+          }
+        }
+        const streakEl = document.getElementById('streakBadge');
+        if (streakEl) streakEl.textContent = `🔥 ${streak}d Streak`;
+
+        // 3. Unlockable Milestone Trophies
+        const milestones = [
+          { icon: '⚡', label: 'First Protein Win', unlocked: totalProteinHits >= 1 },
+          { icon: '🎯', label: '5 Protein Days', unlocked: totalProteinHits >= 5 },
+          { icon: '🔥', label: '14 Days Logged', unlocked: totalLoggedDays >= 14 },
+          { icon: '🏆', label: '30-Day Recomp Club', unlocked: totalLoggedDays >= 30 },
+          { icon: '⚖️', label: '7 Weigh-Ins', unlocked: totalWeighIns >= 7 }
+        ];
+        const trophyWrap = document.getElementById('milestoneTrophies');
+        if (trophyWrap) {
+          trophyWrap.innerHTML = milestones
+            .map(m => `<span class="trophy-pill ${m.unlocked ? 'unlocked' : ''}">${m.icon} ${m.label}</span>`)
+            .join('');
+        }
+
+        // 4. Instant Dopamine Pulse when hitting 100% Protein on active day
+        if (todayTot.protein >= pGoal && lastCelebratedDate !== state.activeDate) {
+          lastCelebratedDate = state.activeDate;
+          const hero = document.querySelector('.hero-macro');
+          if (hero) {
+            hero.classList.remove('goal-celebrate');
+            void hero.offsetWidth;
+            hero.classList.add('goal-celebrate');
+          }
+          showToast(`🎉 ${pGoal}g Protein Anchor Hit! +1 Weekly Token earned!`);
+        }
+      }
+      
       function renderAll() {
         const day = getDayObj(state.activeDate);
         const tot = computeDayTotals(day);
@@ -1395,6 +1484,7 @@ Return ONLY valid JSON:
         document.getElementById('valProtein').textContent = tot.protein;
         document.getElementById('tgtProtein').textContent = t.protein;
         document.getElementById('barProtein').style.width = `${pPct}%`;
+                renderDopamineEngine(tot);
         document.getElementById('proteinCoachHint').textContent = pLeft > 0
           ? `💡 ${pLeft}g protein left — ${tot.protein === 0 ? 'start with Protein Coffee (30g)' : 'anchor next meal with 30g+ protein'}`
           : '🔥 Daily 130g+ protein target locked in!';
