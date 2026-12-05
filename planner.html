@@ -445,7 +445,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Meal Studio</span>
-            <span class="badge badge-blue mono">v3.1</span>
+            <span class="badge badge-blue mono">v3.2</span>
           </div>
           <div class="helper-text" id="statusSubtitle">Approved Recipe Vault • Airtable + Google Calendar (5–6 PM MT)</div>
         </div>
@@ -525,13 +525,13 @@
           <div class="proposal-list" id="proposalList"></div>
         </section>
 
-        <!-- 3. Photo / Receipt Pantry Restock -->
+        <!-- 3. Photo / PDF Receipt Pantry Restock -->
         <section class="card">
           <div class="card-header">
-            <div class="card-title">🧾 Receipt & Photo Pantry Restock</div>
-            <span class="badge badge-amber">Vision Sync</span>
+            <div class="card-title">🧾 Receipt PDF &amp; Photo Pantry Restock</div>
+            <span class="badge badge-amber">PDF + Vision Sync</span>
           </div>
-          <p class="helper-text">Snap a Walmart/grocery receipt, upload a fridge photo, or paste a delivery screenshot (<span class="mono">Ctrl/Cmd+V</span>) to update your Airtable Pantry.</p>
+          <p class="helper-text">Upload a Walmart/grocery receipt PDF, snap a receipt, upload a fridge photo, or paste a delivery screenshot (<span class="mono">Ctrl/Cmd+V</span>) to update your Airtable Pantry.</p>
 
           <div class="restock-dropzone" id="restockDropzone">
             <div class="mode-switch">
@@ -541,12 +541,12 @@
 
             <div class="flex-row" style="flex-wrap:wrap;">
               <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" style="display:none;" />
-              <input type="file" id="receiptFileInput" accept="image/*" style="display:none;" />
+              <input type="file" id="receiptFileInput" accept="image/*,application/pdf,.pdf" style="display:none;" />
               <button id="btnSnapReceipt" class="btn-primary grow">📸 Snap Receipt</button>
-              <button id="btnUploadReceipt" class="btn-blue grow">🖼️ Upload Photo</button>
+              <button id="btnUploadReceipt" class="btn-blue grow">📄 Upload Photo / PDF</button>
             </div>
             <div class="helper-text" id="receiptPreviewLabel" style="text-align:center;">
-              Tip: You can also paste an image directly anywhere on this page.
+              Supports Walmart/grocery PDFs, photos, or pasting an image anywhere on this page.
             </div>
           </div>
 
@@ -1601,6 +1601,19 @@ Return ONLY JSON:
         }
       }
 
+      function fileToRawBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result || '');
+            const base64 = dataUrl.split(',')[1] || '';
+            resolve({ base64, mime: file.type || 'application/pdf' });
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
       function fileToResizedBase64(file, maxDim = 1600) {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -1633,16 +1646,26 @@ Return ONLY JSON:
         });
       }
 
-      async function processReceiptImage(file) {
+      async function processReceiptFile(file) {
         if (!file) return;
+        const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
         const label = document.getElementById('receiptPreviewLabel');
-        label.textContent = `⏳ Reading "${file.name || 'receipt photo'}" with Gemini Vision...`;
+        label.textContent = isPdf
+          ? `⏳ Reading PDF "${file.name}" with Gemini...`
+          : `⏳ Reading "${file.name || 'receipt photo'}" with Gemini Vision...`;
 
         try {
-          const { base64, mime } = await fileToResizedBase64(file, 1600);
+          if (file.size > 18 * 1024 * 1024) {
+            throw new Error('File exceeds 18 MB. Please upload a smaller PDF or photo.');
+          }
+
+          const { base64, mime } = isPdf
+            ? await fileToRawBase64(file)
+            : await fileToResizedBase64(file, 1600);
+
           const today = localIsoDate();
-          const prompt = `Analyze this grocery receipt, delivery order screenshot, or fridge/pantry photo.
-Extract all food/grocery items (ignore taxes, subtotals, store headers, bags, and non-food household items).
+          const prompt = `Analyze this grocery receipt PDF, delivery order invoice, or fridge/pantry photo.
+Extract all food/grocery items (ignore taxes, subtotals, store headers, bags, delivery fees, and non-food household items).
 Expand abbreviated receipt codes (e.g. "GV FF COT CHS" -> "Great Value Fat-Free Cottage Cheese").
 Today's date is ${today}. Estimate a realistic Expiry date (YYYY-MM-DD) for each item.
 
@@ -1664,11 +1687,14 @@ Return ONLY valid JSON:
             expiry: it.expiry || addDays(today, 14)
           }));
 
-          label.textContent = `✅ Extracted ${state.parsedReceiptItems.length} grocery items — review below before syncing.`;
+          label.textContent = `✅ Extracted ${state.parsedReceiptItems.length} grocery items from ${isPdf ? 'PDF' : 'image'} — review below before syncing.`;
           renderReceiptReview();
         } catch (err) {
-          label.textContent = 'Failed to parse image. Try a clearer photo or check Gemini Key.';
+          label.textContent = `Failed to parse ${isPdf ? 'PDF' : 'image'}: ${err.message}`;
           showToast(`Receipt parse error: ${err.message}`, true);
+        } finally {
+          document.getElementById('receiptFileInput').value = '';
+          document.getElementById('receiptCameraInput').value = '';
         }
       }
 
@@ -1996,8 +2022,8 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         document.getElementById('btnUploadReceipt').onclick = () => {
           document.getElementById('receiptFileInput').click();
         };
-        document.getElementById('receiptCameraInput').onchange = (e) => processReceiptImage(e.target.files?.[0]);
-        document.getElementById('receiptFileInput').onchange = (e) => processReceiptImage(e.target.files?.[0]);
+        document.getElementById('receiptCameraInput').onchange = (e) => processReceiptFile(e.target.files?.[0]);
+        document.getElementById('receiptFileInput').onchange = (e) => processReceiptFile(e.target.files?.[0]);
         document.getElementById('btnClearParsed').onclick = () => {
           state.parsedReceiptItems = [];
           renderReceiptReview();
@@ -2007,9 +2033,9 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         window.addEventListener('paste', (e) => {
           const items = e.clipboardData?.items || [];
           for (const it of items) {
-            if (it.type && it.type.startsWith('image/')) {
+            if (it.type && (it.type.startsWith('image/') || it.type === 'application/pdf')) {
               const file = it.getAsFile();
-              if (file) processReceiptImage(file);
+              if (file) processReceiptFile(file);
               break;
             }
           }
