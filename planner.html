@@ -375,7 +375,7 @@
     .shop-check.checked span { text-decoration: line-through; color: var(--text-muted); }
 
     .pantry-scroll {
-      max-height: 280px;
+      max-height: 360px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -456,7 +456,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Meal Studio</span>
-            <span class="badge badge-blue mono">v3.3</span>
+            <span class="badge badge-blue mono">v3.4</span>
           </div>
           <div class="helper-text" id="statusSubtitle">Approved Recipe Vault • Airtable + Google Calendar (5–6 PM MT)</div>
         </div>
@@ -565,10 +565,27 @@
             <button id="btnCommitPantry" class="btn-primary">✅ Restock Airtable Pantry</button>
           </div>
         </section>
+
+        <!-- 4. One-Click Weekly Shopping List (Balanced in Left Column) -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title">🛒 One-Click Weekly Shopping List</div>
+            <div class="flex-row">
+              <button id="btnBuildShoppingList" class="btn-primary btn-sm">⚡ Generate From Week</button>
+              <button id="btnCopyShoppingList" class="btn-sm">📋 Copy List</button>
+            </div>
+          </div>
+          <p class="helper-text">Aggregates ingredients from this week's scheduled meals and automatically subtracts items already in your Airtable <strong>Pantry</strong>.</p>
+          <div id="shoppingListContainer" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="helper-text" style="padding:10px; background:var(--surface-2); border-radius:10px; text-align:center;">
+              Tap <strong>⚡ Generate From Week</strong> to build your Walmart grocery list minus on-hand pantry items.
+            </div>
+          </div>
+        </section>
       </div>
 
       <div class="col-stack">
-        <!-- 4. Weekly Meal Schedule + Searchable Assign Vault -->
+        <!-- 5. Weekly Meal Schedule + Searchable Assign Vault -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">📅 Weekly Meal Plan (Airtable + Google Calendar 5–6 PM MT)</div>
@@ -610,23 +627,6 @@
           </div>
 
           <div class="week-grid" id="weekGrid"></div>
-        </section>
-
-        <!-- 5. One-Click Weekly Shopping List -->
-        <section class="card">
-          <div class="card-header">
-            <div class="card-title">🛒 One-Click Weekly Shopping List</div>
-            <div class="flex-row">
-              <button id="btnBuildShoppingList" class="btn-primary btn-sm">⚡ Generate From Week</button>
-              <button id="btnCopyShoppingList" class="btn-sm">📋 Copy List</button>
-            </div>
-          </div>
-          <p class="helper-text">Aggregates ingredients from this week's scheduled meals and automatically subtracts items already in your Airtable <strong>Pantry</strong>.</p>
-          <div id="shoppingListContainer" style="display:flex; flex-direction:column; gap:8px;">
-            <div class="helper-text" style="padding:10px; background:var(--surface-2); border-radius:10px; text-align:center;">
-              Tap <strong>⚡ Generate From Week</strong> to build your Walmart grocery list minus on-hand pantry items.
-            </div>
-          </div>
         </section>
 
         <!-- 6. Live Airtable Pantry Snapshot -->
@@ -737,7 +737,6 @@
           .trim();
       }
 
-      // Scan all localStorage keys (including index.html's JSON config blobs) for credentials
       function discoverCredentialsFromStorage() {
         let foundPat = '';
         let foundGemini = '';
