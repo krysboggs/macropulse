@@ -141,6 +141,10 @@
       background: var(--blue-dim); color: var(--blue); border-color: rgba(56,189,248,0.35);
     }
     .btn-blue:hover { background: rgba(56,189,248,0.22); }
+    .btn-amber {
+      background: var(--amber-dim); color: var(--amber); border-color: rgba(245,158,11,0.35);
+    }
+    .btn-amber:hover { background: rgba(245,158,11,0.22); }
     .btn-danger {
       background: var(--rose-dim); color: var(--rose); border-color: rgba(244,63,94,0.35);
     }
@@ -371,7 +375,7 @@
     .shop-check.checked span { text-decoration: line-through; color: var(--text-muted); }
 
     .pantry-scroll {
-      max-height: 240px;
+      max-height: 280px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -382,11 +386,18 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 6px 9px;
+      padding: 7px 10px;
       border-radius: 8px;
       background: var(--surface-2);
       border: 1px solid var(--border-soft);
       font-size: 12px;
+    }
+    .pantry-row.out-of-stock {
+      opacity: 0.65;
+    }
+    .pantry-row.out-of-stock strong {
+      text-decoration: line-through;
+      color: var(--text-dim);
     }
 
     .toast {
@@ -445,7 +456,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Meal Studio</span>
-            <span class="badge badge-blue mono">v3.2</span>
+            <span class="badge badge-blue mono">v3.3</span>
           </div>
           <div class="helper-text" id="statusSubtitle">Approved Recipe Vault • Airtable + Google Calendar (5–6 PM MT)</div>
         </div>
@@ -531,14 +542,9 @@
             <div class="card-title">🧾 Receipt PDF &amp; Photo Pantry Restock</div>
             <span class="badge badge-amber">PDF + Vision Sync</span>
           </div>
-          <p class="helper-text">Upload a Walmart/grocery receipt PDF, snap a receipt, upload a fridge photo, or paste a delivery screenshot (<span class="mono">Ctrl/Cmd+V</span>) to update your Airtable Pantry.</p>
+          <p class="helper-text">Upload a Walmart/grocery receipt PDF, snap a receipt, upload a fridge photo, or paste a delivery screenshot (<span class="mono">Ctrl/Cmd+V</span>) to restock your Airtable Pantry.</p>
 
           <div class="restock-dropzone" id="restockDropzone">
-            <div class="mode-switch">
-              <button class="mode-btn active" id="restockAddMode" data-rmode="add">➕ Restock / Add to Pantry</button>
-              <button class="mode-btn" id="restockUseMode" data-rmode="remove">➖ Mark Used / Out</button>
-            </div>
-
             <div class="flex-row" style="flex-wrap:wrap;">
               <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" style="display:none;" />
               <input type="file" id="receiptFileInput" accept="image/*,application/pdf,.pdf" style="display:none;" />
@@ -556,7 +562,7 @@
               <button id="btnClearParsed" class="btn-sm">Clear</button>
             </div>
             <div class="review-table" id="receiptReviewList"></div>
-            <button id="btnCommitPantry" class="btn-primary">✅ Apply Updates to Airtable Pantry</button>
+            <button id="btnCommitPantry" class="btn-primary">✅ Restock Airtable Pantry</button>
           </div>
         </section>
       </div>
@@ -629,6 +635,7 @@
             <div class="card-title">🥫 Live Airtable Pantry Inventory (<span id="pantryTotalCount">0</span>)</div>
             <input type="text" id="pantrySearchInput" placeholder="Filter pantry..." style="width:180px; padding:5px 9px; font-size:12px;" />
           </div>
+          <div class="helper-text">Tap status to toggle <strong>In Stock / Out of Stock</strong>, or <strong>×</strong> to delete from Airtable.</div>
           <div class="pantry-scroll" id="pantryList"></div>
         </section>
       </div>
@@ -749,7 +756,6 @@
           if (v) { foundModel = v; break; }
         }
 
-        // Also inspect every JSON object stored by index.html in localStorage
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
           const raw = localStorage.getItem(key) || '';
@@ -786,7 +792,6 @@
         }
       }
 
-      // Ingest URL hash from either index.html (#cfg=...) or planner.html (#at=...&gk=...)
       (function ingestHashParams() {
         try {
           const hash = window.location.hash.replace(/^#/, '');
@@ -819,7 +824,6 @@
         pantry: [],
         weekOffset: 0,
         genMode: 'have',
-        restockMode: 'add',
         parsedReceiptItems: [],
         vaultQuery: '',
         vaultProtein: 'all',
@@ -1095,6 +1099,67 @@
         if (!res.ok) throw new Error(`Airtable update failed (${res.status})`);
       }
 
+      async function togglePantryItemStatus(item, btnEl) {
+        const token = cleanToken(state.airtablePat);
+        if (!token) return showToast('Add your Airtable PAT in ⚙️ Keys first.', true);
+        const isCurrentlyOut = /out/i.test(item.status || '');
+        const nextStatus = isCurrentlyOut ? 'In Stock' : 'Out of Stock';
+        if (btnEl) btnEl.disabled = true;
+
+        try {
+          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              typecast: true,
+              records: [{
+                id: item.id,
+                fields: {
+                  'Status': nextStatus,
+                  'Last Updated': localIsoDate()
+                }
+              }]
+            })
+          });
+          if (!res.ok) throw new Error(`Airtable update failed (${res.status})`);
+          item.status = nextStatus;
+          localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
+          renderPantry();
+          showToast(`Marked "${item.name}" as ${nextStatus}`);
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          if (btnEl) btnEl.disabled = false;
+        }
+      }
+
+      async function deletePantryItem(item, btnEl) {
+        const token = cleanToken(state.airtablePat);
+        if (!token) return showToast('Add your Airtable PAT in ⚙️ Keys first.', true);
+        if (btnEl) btnEl.disabled = true;
+
+        try {
+          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}/${encodeURIComponent(item.id)}`, {
+            method: 'DELETE',
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          });
+          if (!res.ok) throw new Error(`Airtable delete failed (${res.status})`);
+          state.pantry = state.pantry.filter(p => p.id !== item.id);
+          localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
+          renderPantry();
+          showToast(`Deleted "${item.name}" from Airtable Pantry`);
+        } catch (err) {
+          showToast(err.message, true);
+        } finally {
+          if (btnEl) btnEl.disabled = false;
+        }
+      }
+
       async function callGemini({ prompt, imageBase64, imageMime, jsonMode = true }) {
         const gKey = cleanToken(state.geminiKey);
         if (!gKey) throw new Error('Add your Gemini API Key in ⚙️ Keys first.');
@@ -1337,15 +1402,39 @@
           return;
         }
         filtered.forEach(item => {
+          const isOut = /out/i.test(item.status || '');
           const row = document.createElement('div');
-          row.className = 'pantry-row';
-          row.innerHTML = `
-            <div class="grow">
-              <strong>${escapeHtml(item.name)}</strong>
-              <span class="helper-text"> • ${escapeHtml(item.category)}${item.expiry ? ` • Exp ${escapeHtml(item.expiry)}` : ''}</span>
-            </div>
-            <span class="badge ${/out/i.test(item.status) ? 'badge-amber' : 'badge-emerald'}">${escapeHtml(item.status || 'In Stock')}</span>
+          row.className = 'pantry-row' + (isOut ? ' out-of-stock' : '');
+
+          const info = document.createElement('div');
+          info.className = 'grow';
+          info.innerHTML = `
+            <strong>${escapeHtml(item.name)}</strong>
+            <span class="helper-text"> • ${escapeHtml(item.category)}${item.expiry ? ` • Exp ${escapeHtml(item.expiry)}` : ''}</span>
           `;
+
+          const actions = document.createElement('div');
+          actions.className = 'flex-row';
+          actions.style.gap = '6px';
+
+          const statusBtn = document.createElement('button');
+          statusBtn.className = `btn-sm ${isOut ? 'btn-amber' : 'badge-emerald'}`;
+          statusBtn.style.fontWeight = '700';
+          statusBtn.textContent = isOut ? 'Out of Stock' : 'In Stock';
+          statusBtn.title = isOut ? 'Click to mark In Stock' : 'Click to mark Used / Out of Stock';
+          statusBtn.onclick = () => togglePantryItemStatus(item, statusBtn);
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn-sm btn-danger';
+          delBtn.textContent = '×';
+          delBtn.title = 'Delete item from Airtable Pantry';
+          delBtn.onclick = () => deletePantryItem(item, delBtn);
+
+          actions.appendChild(statusBtn);
+          actions.appendChild(delBtn);
+
+          row.appendChild(info);
+          row.appendChild(actions);
           list.appendChild(row);
         });
       }
@@ -1764,7 +1853,6 @@ Return ONLY valid JSON:
 
         try {
           const today = localIsoDate();
-          const newStatus = state.restockMode === 'add' ? 'In Stock' : 'Out of Stock';
           const toUpdate = [];
           const toCreate = [];
 
@@ -1779,12 +1867,12 @@ Return ONLY valid JSON:
               toUpdate.push({
                 id: match.id,
                 fields: {
-                  'Status': newStatus,
+                  'Status': 'In Stock',
                   'Last Updated': today,
-                  ...(state.restockMode === 'add' && item.expiry ? { 'Expiry': item.expiry } : {})
+                  ...(item.expiry ? { 'Expiry': item.expiry } : {})
                 }
               });
-            } else if (state.restockMode === 'add') {
+            } else {
               toCreate.push({
                 fields: {
                   'Name': item.name.trim(),
@@ -1824,12 +1912,12 @@ Return ONLY valid JSON:
           state.parsedReceiptItems = [];
           renderReceiptReview();
           await syncFromAirtable(true);
-          showToast(`Pantry updated! (${toUpdate.length} updated, ${toCreate.length} added)`);
+          showToast(`Pantry restocked! (${toUpdate.length} updated, ${toCreate.length} added)`);
         } catch (err) {
           showToast(`Pantry sync error: ${err.message}`, true);
         } finally {
           btn.disabled = false;
-          btn.textContent = '✅ Apply Updates to Airtable Pantry';
+          btn.textContent = '✅ Restock Airtable Pantry';
         }
       }
 
@@ -2006,16 +2094,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         };
         document.getElementById('btnGenerateMeals').onclick = generateApprovedMeals;
 
-        document.getElementById('restockAddMode').onclick = () => {
-          state.restockMode = 'add';
-          document.getElementById('restockAddMode').classList.add('active');
-          document.getElementById('restockUseMode').classList.remove('active');
-        };
-        document.getElementById('restockUseMode').onclick = () => {
-          state.restockMode = 'remove';
-          document.getElementById('restockUseMode').classList.add('active');
-          document.getElementById('restockAddMode').classList.remove('active');
-        };
         document.getElementById('btnSnapReceipt').onclick = () => {
           document.getElementById('receiptCameraInput').click();
         };
