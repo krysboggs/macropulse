@@ -430,7 +430,6 @@
     .flex-row { display: flex; gap: 8px; align-items: center; }
     .grow { flex: 1; min-width: 0; }
 
-    /* Dopamine & Milestone Bar */
     .dopamine-card {
       background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(167,139,250,0.10));
       border: 1px solid rgba(16,185,129,0.35);
@@ -496,7 +495,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v2.9.2</span>
+            <span class="badge badge-blue mono">v2.9.3</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -716,7 +715,7 @@
       </div>
       <div>
         <label class="helper-text">Google Gemini API Key</label>
-        <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
+        <input type="password" id="cfgGeminiKey" placeholder="AIza... or AQ...." />
       </div>
       <div>
         <label class="helper-text">Gemini Model (Free-Tier Safe)</label>
@@ -860,28 +859,6 @@
         localStorage.setItem('geminiModel', cGm);
       }
 
-      function discoverCredentials() {
-        let pat = cleanToken(localStorage.getItem('mp_airtable_pat') || localStorage.getItem('airtablePat'));
-        let gk = cleanToken(localStorage.getItem('mp_gemini_key') || localStorage.getItem('geminiApiKey'));
-        let gm = localStorage.getItem('mp_gemini_model') || localStorage.getItem('geminiModel') || '';
-
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          const raw = localStorage.getItem(k) || '';
-          if (!raw) continue;
-          if (!pat) {
-            const mPat = raw.match(/pat[A-Za-z0-9._-]{25,}/);
-            if (mPat) pat = mPat[0];
-          }
-          if (!gk) {
-            const mGk = raw.match(/AIza[A-Za-z0-9_-]{25,}/);
-            if (mGk) gk = mGk[0];
-          }
-        }
-        if (pat || gk) saveSharedCredentials(pat, gk, gm);
-        return { pat, gk, gm: sanitizeModel(gm) };
-      }
-
       (function ingestHash() {
         try {
           const hash = window.location.hash.replace(/^#/, '');
@@ -897,13 +874,40 @@
               if (typeof v === 'string') {
                 const cv = cleanToken(v);
                 if (cv.startsWith('pat')) foundP = cv;
-                if (cv.startsWith('AIza')) foundG = cv;
+                if (cv.startsWith('AIza') || cv.startsWith('AQ.')) foundG = cv;
               }
             }
             if (foundP || foundG) saveSharedCredentials(foundP, foundG, dec.model || 'gemini-3.5-flash-lite');
           }
         } catch (_) {}
       })();
+
+      function discoverCredentials() {
+        let pat = cleanToken(localStorage.getItem('mp_airtable_pat') || localStorage.getItem('airtablePat'));
+        let gk = cleanToken(localStorage.getItem('mp_gemini_key') || localStorage.getItem('geminiApiKey'));
+        let gm = localStorage.getItem('mp_gemini_model') || localStorage.getItem('geminiModel') || '';
+
+        [localStorage, sessionStorage].forEach(store => {
+          try {
+            for (let i = 0; i < store.length; i++) {
+              const k = store.key(i);
+              const raw = store.getItem(k) || '';
+              if (!raw) continue;
+              if (!pat) {
+                const mPat = raw.match(/pat[A-Za-z0-9._-]{25,}/);
+                if (mPat) pat = mPat[0];
+              }
+              if (!gk) {
+                const mGk = raw.match(/(?:AIza|AQ\.)[A-Za-z0-9._-]{25,}/);
+                if (mGk) gk = mGk[0];
+              }
+            }
+          } catch (_) {}
+        });
+
+        if (pat || gk) saveSharedCredentials(pat, gk, gm);
+        return { pat, gk, gm: sanitizeModel(gm) };
+      }
 
       const creds = discoverCredentials();
 
@@ -956,7 +960,6 @@
           };
         });
       }
-
 
       function persistLocal() {
         localStorage.setItem('mp_targets_v1', JSON.stringify(state.targets));
