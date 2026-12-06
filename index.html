@@ -359,7 +359,6 @@
     .staple-name { font-weight: 700; font-size: 12px; color: var(--text); }
     .staple-meta { font-size: 11px; color: var(--emerald); font-family: 'JetBrains Mono', monospace; }
 
-    /* Grouped Meal Cards */
     .meal-groups-wrap { display: flex; flex-direction: column; gap: 12px; }
     .meal-group-card {
       background: var(--surface-2);
@@ -439,6 +438,25 @@
       gap: 4px;
       font-size: 13px;
       color: var(--text);
+    }
+
+    .history-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .history-item {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
 
     .modal-backdrop {
@@ -563,7 +581,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v3.1</span>
+            <span class="badge badge-blue mono">v3.2</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -771,10 +789,13 @@
         <section class="card">
           <div class="card-header">
             <div class="card-title" style="color:var(--purple);">🧭 End-of-Week Recomp Check-In</div>
-            <span class="badge badge-purple">7-Day Review</span>
+            <div class="flex-row">
+              <span class="badge badge-purple">7-Day Review + Memory</span>
+              <button id="btnToggleCheckInHistory" class="btn-sm">📜 Past Check-Ins (<span id="pastCheckInCount">0</span>)</button>
+            </div>
           </div>
           <p class="helper-text">
-            Quick brain dump on how your week went (workouts, walking pad / NEAT days on school days, fullness cues, stress/cravings). Gemini pairs it with your 7-day food, weight, body fat %, and muscle mass data to give you concise wins, tweaks, and a macro adjustment check.
+            Quick brain dump on how your week went (workouts, walking pad / NEAT days on school days, fullness cues, stress/cravings). Gemini pairs it with your 7-day data AND your past check-ins saved in Airtable.
           </p>
           <textarea id="weeklyReflectionInput" placeholder="e.g. 'I think I did okay this week—hit 4 walk days and 3 workouts and stopped eating before feeling stuffed' OR 'Rough week, sat at my desk a lot for school and grabbed sweets for a dopamine boost'"></textarea>
           <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap;">
@@ -798,6 +819,14 @@
                 <button id="btnApplySuggestedMacros" class="btn-primary btn-sm">Apply Suggested Targets</button>
               </div>
             </div>
+          </div>
+
+          <div id="pastCheckInsPanel" class="history-panel" style="display:none;">
+            <div class="card-header">
+              <span class="card-title" style="color:var(--blue);">📜 Saved Weekly Check-In History (Airtable Synced)</span>
+              <span class="helper-text">Automatically referenced in future reviews</span>
+            </div>
+            <div id="pastCheckInsList" style="display:flex; flex-direction:column; gap:8px;"></div>
           </div>
         </section>
       </div>
@@ -1286,6 +1315,24 @@
         });
       }
 
+      function getAllSavedCheckIns() {
+        const entries = [];
+        Object.keys(state.days).sort().reverse().forEach(dateIso => {
+          const notes = state.days[dateIso]?.notes || '';
+          const lines = notes.split('\n').filter(l => l.trim().startsWith('Weekly Check-In:'));
+          lines.forEach(line => {
+            const reflMatch = line.match(/Weekly Check-In:\s*"([\s\S]*?)"(?:\s*\|\s*Coach Verdict:\s*([\s\S]*))?$/);
+            entries.push({
+              date: dateIso,
+              reflection: reflMatch ? reflMatch[1] : line.replace(/^Weekly Check-In:\s*/, ''),
+              verdict: reflMatch && reflMatch[2] ? reflMatch[2].trim() : '',
+              rawLine: line.trim()
+            });
+          });
+        });
+        return entries;
+      }
+
       function computeTrendWeight(dateIso) {
         const weights = [];
         for (let i = 6; i >= 0; i--) {
@@ -1324,7 +1371,7 @@
             .replace(/\n?\[ITEMS_JSON:[\s\S]*?\]\s*$/, '')
             .replace(/\n?\[BODYCOMP_JSON:[\s\S]*?\]\s*$/, '')
             .split('\n')
-            .filter(line => line.startsWith('Weekly Check-In:'))
+            .filter(line => line.trim().startsWith('Weekly Check-In:'))
             .join('\n')
             .trim();
 
@@ -1498,7 +1545,7 @@
           persistLocal();
           renderAll();
           setSyncBadge('● Synced', 'emerald');
-          if (!silent) showToast('Synced latest logs & body comp from Airtable.');
+          if (!silent) showToast('Synced latest logs, check-ins & body comp from Airtable.');
         } catch (err) {
           setSyncBadge('● Sync Error', 'rose');
           if (!silent) showToast(`Pull failed: ${err.message}`, true);
@@ -1704,6 +1751,11 @@ Return ONLY valid JSON:
             });
           }
 
+          const priorCheckIns = getAllSavedCheckIns()
+            .filter(c => c.date < state.activeDate)
+            .slice(0, 4)
+            .map(c => `[${c.date}] Reflection: "${c.reflection}" | Verdict: ${c.verdict}`);
+
           const loggedDays = last7.filter(d => d.calories > 0);
           const avgP = loggedDays.length ? Math.round(loggedDays.reduce((a, b) => a + b.protein, 0) / loggedDays.length) : 0;
           const avgCal = loggedDays.length ? Math.round(loggedDays.reduce((a, b) => a + b.calories, 0) / loggedDays.length) : 0;
@@ -1711,13 +1763,16 @@ Return ONLY valid JSON:
           const prompt = `You are a concise, supportive, ADHD-friendly body recomposition coach.
 User's current daily targets: ${state.targets.protein}g Protein, ${state.targets.calories} kcal, ${state.targets.carbs}g Carbs, ${state.targets.fat}g Fat, ${state.targets.fiber}g Fiber. Est. TDEE: ${state.targets.tdee} kcal.
 
-User's End-of-Week Reflection:
+Previous Weekly Check-Ins (for longitudinal context & continuity):
+${priorCheckIns.length ? priorCheckIns.join('\n') : 'None yet — this is an early baseline check-in.'}
+
+This Week's Reflection (${state.activeDate}):
 "${reflection}"
 
 7-Day Logged Nutrition & Withings Body+ Data (${loggedDays.length} days logged, avg ${avgP}g protein / ${avgCal} kcal):
 ${JSON.stringify(last7)}
 
-Give a quick, practical end-of-week review. Address their workouts/walking pad NEAT movement on desk-heavy school days, satiety/fullness cues or dopamine snacking if mentioned, and evaluate body recomposition progress (scale weight, body fat %, and muscle mass trends) to recommend whether macro targets should stay put or adjust.
+Give a quick, practical end-of-week review. Reference continuity from previous check-ins if available (e.g., recovering from illness, consistency streaks, or multi-week trend shifts), address workouts/walking pad NEAT movement on desk-heavy school days, satiety/fullness cues or dopamine snacking, and evaluate body recomposition progress (scale weight, body fat %, and muscle mass trends) to recommend whether macro targets should stay put or adjust.
 
 Return ONLY valid JSON:
 {
@@ -1760,10 +1815,18 @@ Return ONLY valid JSON:
           document.getElementById('weeklyCoachOutput').style.display = 'flex';
 
           const activeDay = getDayObj(state.activeDate);
-          const reflectionNote = `Weekly Check-In: "${reflection}" | Coach Verdict: ${parsed.macroVerdict}`;
-          activeDay.notes = activeDay.notes ? `${activeDay.notes}\n${reflectionNote}` : reflectionNote;
+          const cleanRefl = reflection.replace(/"/g, "'").replace(/\s+/g, ' ').trim();
+          const cleanVerd = (parsed.macroVerdict || '').replace(/\s+/g, ' ').trim();
+          const reflectionNote = `Weekly Check-In: "${cleanRefl}" | Coach Verdict: ${cleanVerd}`;
+
+          const existingOtherNotes = (activeDay.notes || '')
+            .split('\n')
+            .filter(l => l.trim() && !l.trim().startsWith('Weekly Check-In:'))
+            .join('\n');
+          activeDay.notes = existingOtherNotes ? `${existingOtherNotes}\n${reflectionNote}` : reflectionNote;
+
           await saveAndSync(state.activeDate);
-          showToast('Weekly review generated & saved to Airtable!');
+          showToast('Weekly review generated & saved to Airtable history!');
         } catch (err) {
           showToast(`Weekly check-in error: ${err.message}`, true);
         } finally {
@@ -1926,6 +1989,31 @@ Return ONLY valid JSON:
 
           row.appendChild(btn);
           container.appendChild(row);
+        });
+      }
+
+      function renderPastCheckIns() {
+        const all = getAllSavedCheckIns();
+        document.getElementById('pastCheckInCount').textContent = all.length;
+        const list = document.getElementById('pastCheckInsList');
+        list.innerHTML = '';
+
+        if (!all.length) {
+          list.innerHTML = '<div class="helper-text">No saved weekly check-ins yet. Generate one above to start your longitudinal log!</div>';
+          return;
+        }
+
+        all.forEach(item => {
+          const box = document.createElement('div');
+          box.className = 'history-item';
+          box.innerHTML = `
+            <div class="card-header">
+              <span class="badge badge-purple mono">📅 ${escapeHtml(item.date)}</span>
+            </div>
+            <div style="font-size:12.5px; color:var(--text);"><strong>Your Note:</strong> "${escapeHtml(item.reflection)}"</div>
+            ${item.verdict ? `<div class="helper-text" style="color:var(--blue);"><strong>⚖️ Coach Verdict:</strong> ${escapeHtml(item.verdict)}</div>` : ''}
+          `;
+          list.appendChild(box);
         });
       }
 
@@ -2196,6 +2284,7 @@ Return ONLY valid JSON:
         });
 
         renderGroupedFoodLog(day, t);
+        renderPastCheckIns();
       }
 
       function setTrendTab(mode) {
@@ -2384,7 +2473,6 @@ Return ONLY valid JSON:
           showToast('Saved Withings Body+ metrics & synced!');
         };
 
-        // Copy Meal Modal Events
         document.getElementById('btnCloseCopyMeal').onclick = () => {
           document.getElementById('copyMealModal').classList.remove('open');
         };
@@ -2416,7 +2504,6 @@ Return ONLY valid JSON:
           showToast(`Copied ${clonedItems.length} item(s) to ${targetDate} (${targetName})!`);
         };
 
-        // Edit Meal Group & Timestamp Modal Events
         document.getElementById('editMealGroupPreset').onchange = (e) => {
           if (e.target.value) {
             document.getElementById('editMealGroupName').value = e.target.value;
@@ -2484,6 +2571,10 @@ Return ONLY valid JSON:
           showToast(`Added "${name}" to 1-Tap Staples!`);
         };
 
+        document.getElementById('btnToggleCheckInHistory').onclick = () => {
+          const panel = document.getElementById('pastCheckInsPanel');
+          panel.style.display = panel.style.display === 'none' ? 'flex' : 'none';
+        };
         document.getElementById('btnRunWeeklyReview').onclick = runWeeklyCheckIn;
         document.getElementById('btnApplySuggestedMacros').onclick = () => {
           if (!state.suggestedTargets) return;
