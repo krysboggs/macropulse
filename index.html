@@ -316,10 +316,19 @@
       border-radius: var(--radius);
       padding: 14px 16px;
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .planned-slot-row {
+      display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(18, 23, 34, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
     }
 
     .staples-grid {
@@ -495,7 +504,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v2.9.3</span>
+            <span class="badge badge-blue mono">v2.9.4</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -628,14 +637,12 @@
 
       <div class="col-right">
         <section class="dinner-banner">
-          <div class="grow">
-            <div class="card-title" style="color:var(--blue);">🍽️ Planned Dinner</div>
-            <div style="font-weight:800; font-size:15px; margin-top:2px;" id="plannedDinnerName">No dinner scheduled for this date</div>
-            <div class="helper-text" id="plannedDinnerMeta">Schedule dinners in Meal Studio to auto-sync here.</div>
-          </div>
-          <div class="flex-row">
+          <div class="card-header">
+            <div class="card-title" style="color:var(--blue);">🍽️ Planned Meals (1-Tap Auto-Log)</div>
             <a href="planner.html" class="btn btn-sm js-planner-link">📅 Week</a>
-            <button id="btnLogPlannedDinner" class="btn-primary btn-sm" style="display:none;">+ Log Dinner</button>
+          </div>
+          <div id="plannedMealsContainer" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="helper-text">No lunch or dinner scheduled for this date. Schedule meals in Meal Studio to auto-sync here.</div>
           </div>
         </section>
 
@@ -1168,6 +1175,7 @@
               id: r.id,
               name: r.fields?.['Name'] || '',
               datePlanned: r.fields?.['Date Planned'] || '',
+              mealType: Array.isArray(r.fields?.['Meal Type']) ? r.fields['Meal Type'] : (r.fields?.['Meal Type'] ? [r.fields['Meal Type']] : ['Dinner']),
               recipe: r.fields?.['Recipe'] || '',
               notes: r.fields?.['Meal Notes'] || ''
             }));
@@ -1176,7 +1184,7 @@
           persistLocal();
           renderAll();
           setSyncBadge('● Synced', 'emerald');
-          if (!silent) showToast('Synced latest logs & planned dinners from Airtable.');
+          if (!silent) showToast('Synced latest logs & planned meals from Airtable.');
         } catch (err) {
           setSyncBadge('● Sync Error', 'rose');
           if (!silent) showToast(`Pull failed: ${err.message}`, true);
@@ -1487,6 +1495,76 @@ Return ONLY valid JSON:
         }
       }
 
+      function parsePlannedMealMacros(meal) {
+        const blob = `${meal.name} ${meal.recipe} ${meal.notes}`;
+        const pMatch = blob.match(/(\d{2,3})\s*g\s*(?:protein|p\b)/i) || blob.match(/protein[:\s~]*(\d{2,3})\s*g/i);
+        const cMatch = blob.match(/(\d{3,4})\s*kcal/i);
+        const carbMatch = blob.match(/(\d{1,3})\s*g\s*(?:carbs|c\b)/i);
+        const fatMatch = blob.match(/(\d{1,3})\s*g\s*(?:fat|f\b)/i);
+        const fibMatch = blob.match(/(\d{1,2})\s*g\s*(?:fiber|fib\b)/i);
+        return {
+          name: meal.name,
+          protein: pMatch ? parseInt(pMatch[1], 10) : 40,
+          calories: cMatch ? parseInt(cMatch[1], 10) : 420,
+          carbs: carbMatch ? parseInt(carbMatch[1], 10) : 32,
+          fat: fatMatch ? parseInt(fatMatch[1], 10) : 12,
+          fiber: fibMatch ? parseInt(fibMatch[1], 10) : 5
+        };
+      }
+
+      function renderPlannedMealsForDay(day) {
+        const container = document.getElementById('plannedMealsContainer');
+        const todaysMeals = state.plannedMeals.filter(m => m.datePlanned === state.activeDate);
+
+        if (!todaysMeals.length) {
+          container.innerHTML = '<div class="helper-text">No lunch or dinner scheduled for this date. Schedule meals in Meal Studio to auto-sync here.</div>';
+          return;
+        }
+
+        // Sort Lunch before Dinner
+        const sorted = [...todaysMeals].sort((a, b) => {
+          const aIsLunch = (a.mealType || []).some(t => /lunch/i.test(t));
+          const bIsLunch = (b.mealType || []).some(t => /lunch/i.test(t));
+          return (aIsLunch === bIsLunch) ? 0 : (aIsLunch ? -1 : 1);
+        });
+
+        container.innerHTML = '';
+        sorted.forEach(meal => {
+          const isLunch = (meal.mealType || []).some(t => /lunch/i.test(t));
+          const slotLabel = isLunch ? 'Lunch' : 'Dinner';
+          const est = parsePlannedMealMacros(meal);
+
+          const row = document.createElement('div');
+          row.className = 'planned-slot-row';
+          row.innerHTML = `
+            <div class="grow">
+              <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:${isLunch ? 'var(--amber)' : 'var(--blue)'};">
+                ${isLunch ? '☀️ Planned Lunch' : '🌙 Planned Dinner'}
+              </div>
+              <div style="font-weight:800; font-size:14px; margin-top:1px;">${escapeHtml(meal.name)}</div>
+              <div class="helper-text">Est. ${est.protein}g P • ${est.calories} kcal${meal.notes ? ` • ${escapeHtml(meal.notes)}` : ''}</div>
+            </div>
+          `;
+
+          const btn = document.createElement('button');
+          btn.className = 'btn-primary btn-sm';
+          btn.textContent = `+ Log ${slotLabel}`;
+          btn.onclick = async () => {
+            btn.disabled = true;
+            try {
+              day.items.push(parsePlannedMealMacros(meal));
+              await saveAndSync(state.activeDate);
+              showToast(`Logged ${slotLabel}: "${meal.name}"!`);
+            } finally {
+              btn.disabled = false;
+            }
+          };
+
+          row.appendChild(btn);
+          container.appendChild(row);
+        });
+      }
+
       function renderAll() {
         syncPlannerNavLinks();
         const day = getDayObj(state.activeDate);
@@ -1574,31 +1652,7 @@ Return ONLY valid JSON:
           ? `7-day avg (${loggedCnt}d): ${Math.round(sumP / loggedCnt)}g Protein • ${Math.round(sumCal / loggedCnt)} kcal`
           : '7-day averages load automatically from Airtable';
 
-        const planned = state.plannedMeals.find(m => m.datePlanned === state.activeDate);
-        const logDinnerBtn = document.getElementById('btnLogPlannedDinner');
-        if (planned) {
-          document.getElementById('plannedDinnerName').textContent = planned.name;
-          document.getElementById('plannedDinnerMeta').textContent = planned.notes || 'Synced from Meal Studio';
-          logDinnerBtn.style.display = 'inline-flex';
-          logDinnerBtn.onclick = async () => {
-            const pMatch = `${planned.name} ${planned.recipe}`.match(/(\d{2,3})\s*g\s*protein/i);
-            const cMatch = `${planned.name} ${planned.recipe}`.match(/(\d{3})\s*kcal/i);
-            day.items.push({
-              name: planned.name,
-              protein: pMatch ? parseInt(pMatch[1], 10) : 42,
-              calories: cMatch ? parseInt(cMatch[1], 10) : 430,
-              carbs: 32,
-              fat: 12,
-              fiber: 5
-            });
-            await saveAndSync(state.activeDate);
-            showToast(`Logged "${planned.name}"!`);
-          };
-        } else {
-          document.getElementById('plannedDinnerName').textContent = 'No dinner scheduled for this date';
-          document.getElementById('plannedDinnerMeta').textContent = 'Schedule dinners in Meal Studio to auto-sync here.';
-          logDinnerBtn.style.display = 'none';
-        }
+        renderPlannedMealsForDay(day);
 
         const sGrid = document.getElementById('staplesGrid');
         sGrid.innerHTML = '';
