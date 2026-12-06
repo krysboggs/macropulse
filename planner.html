@@ -737,6 +737,7 @@
           .trim();
       }
 
+      // Scan all localStorage keys (including index.html's JSON config blobs) for credentials
       function discoverCredentialsFromStorage() {
         let foundPat = '';
         let foundGemini = '';
@@ -755,31 +756,32 @@
           if (v) { foundModel = v; break; }
         }
 
+        // Deep scan EVERY localStorage value (handles quoted strings, JSON objects, any key name)
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
           const raw = localStorage.getItem(key) || '';
           if (!raw) continue;
-          if (!foundPat && /^pat[A-Za-z0-9._-]{20,}$/.test(cleanToken(raw))) {
-            foundPat = cleanToken(raw);
+
+          if (!foundPat) {
+            const patMatch = raw.match(/pat[A-Za-z0-9._-]{25,}/);
+            if (patMatch) foundPat = patMatch[0];
           }
-          if (!foundGemini && /^AIza[A-Za-z0-9_-]{20,}$/.test(cleanToken(raw))) {
-            foundGemini = cleanToken(raw);
+          if (!foundGemini) {
+            const gemMatch = raw.match(/AIza[A-Za-z0-9_-]{25,}/);
+            if (gemMatch) foundGemini = gemMatch[0];
           }
-          if (raw.startsWith('{')) {
+          if (!foundModel && raw.startsWith('{')) {
             try {
               const obj = JSON.parse(raw);
-              for (const val of Object.values(obj)) {
-                if (typeof val === 'string') {
-                  const cv = cleanToken(val);
-                  if (!foundPat && cv.startsWith('pat') && cv.length > 25) foundPat = cv;
-                  if (!foundGemini && cv.startsWith('AIza') && cv.length > 25) foundGemini = cv;
-                }
-              }
-              if (!foundModel && typeof obj.model === 'string') foundModel = obj.model;
-              if (!foundModel && typeof obj.geminiModel === 'string') foundModel = obj.geminiModel;
+              if (typeof obj.model === 'string') foundModel = obj.model;
+              if (typeof obj.geminiModel === 'string') foundModel = obj.geminiModel;
             } catch (_) {}
           }
         }
+
+        // Mirror discovered keys into planner.html's shared keys so they never vanish
+        if (foundPat) setSharedValue(LS_KEYS.airtablePat, foundPat);
+        if (foundGemini) setSharedValue(LS_KEYS.geminiKey, foundGemini);
 
         return { foundPat, foundGemini, foundModel };
       }
