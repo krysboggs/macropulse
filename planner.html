@@ -392,6 +392,15 @@
       flex-direction: column;
       gap: 10px;
     }
+    .manual-pantry-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
     .review-table {
       display: flex;
       flex-direction: column;
@@ -509,7 +518,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Meal Studio</span>
-            <span class="badge badge-blue mono">v3.9</span>
+            <span class="badge badge-blue mono">v3.10</span>
           </div>
           <div class="helper-text" id="statusSubtitle">Lunch &amp; Dinner Vault • Airtable + Google Calendar Sync</div>
         </div>
@@ -600,14 +609,35 @@
           <div class="proposal-list" id="proposalList"></div>
         </section>
 
-        <!-- 3. Photo / PDF Receipt Pantry Restock -->
+        <!-- 3. Quick Manual + Photo / PDF Receipt Pantry Restock -->
         <section class="card">
           <div class="card-header">
-            <div class="card-title">🧾 Receipt PDF &amp; Photo Pantry Restock</div>
-            <span class="badge badge-amber">PDF + Vision Sync</span>
+            <div class="card-title">🧾 Pantry Restock (Quick Add + Receipt Scan)</div>
+            <span class="badge badge-amber">Manual + PDF/Vision</span>
           </div>
-          <p class="helper-text">Upload a Walmart/grocery receipt PDF, snap a receipt, upload a fridge photo, or paste a delivery screenshot (<span class="mono">Ctrl/Cmd+V</span>) to restock your Airtable Pantry.</p>
 
+          <!-- Quick Manual 1-2 Item Entry -->
+          <div class="manual-pantry-box">
+            <div class="card-title" style="color:var(--emerald); font-size:11px;">✏️ Quick Manual Restock (1 or more items)</div>
+            <input type="text" id="manualPantryInput" placeholder="e.g. fairlife milk, Chobani yogurt, string cheese (comma-separated)" />
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <select id="manualPantryCategory" class="grow" title="Category">
+                <option value="AUTO">✨ Auto-Categorize</option>
+                <option value="Fresh Produce">Fresh Produce</option>
+                <option value="Dairy">Dairy</option>
+                <option value="Frozen">Frozen</option>
+                <option value="Deli">Deli</option>
+                <option value="Canned Goods">Canned Goods</option>
+                <option value="Baking">Baking</option>
+                <option value="Snack">Snack</option>
+                <option value="Beverage">Beverage</option>
+                <option value="Pantry staple">Pantry staple</option>
+              </select>
+              <button id="btnQuickAddPantry" class="btn-primary">+ Add to Pantry</button>
+            </div>
+          </div>
+
+          <!-- Receipt PDF / Photo Dropzone -->
           <div class="restock-dropzone" id="restockDropzone">
             <div class="flex-row" style="flex-wrap:wrap;">
               <input type="file" id="receiptCameraInput" accept="image/*" capture="environment" style="display:none;" />
@@ -616,7 +646,7 @@
               <button id="btnUploadReceipt" class="btn-blue grow">📄 Upload Photo / PDF</button>
             </div>
             <div class="helper-text" id="receiptPreviewLabel" style="text-align:center;">
-              Supports Walmart/grocery PDFs, photos, or pasting an image anywhere on this page.
+              Or upload a Walmart/grocery PDF, photo, or paste an image (<span class="mono">Ctrl/Cmd+V</span>).
             </div>
           </div>
 
@@ -916,7 +946,7 @@
       };
 
       function getTrackerUrlWithKeys() {
-        const latest = discoverCredentialsFromStorage();
+        const latest = discoverCredentials();
         const at = cleanToken(state.airtablePat || latest.foundPat);
         const gk = cleanToken(state.geminiKey || latest.foundGemini);
         const gm = sanitizeModelName(state.geminiModel || latest.foundModel);
@@ -1013,6 +1043,19 @@
       function isLunchMeal(meal) {
         const types = Array.isArray(meal?.mealType) ? meal.mealType : [meal?.mealType || ''];
         return types.some(t => /lunch/i.test(String(t)));
+      }
+
+      function inferPantryCategory(name) {
+        const s = String(name || '').toLowerCase();
+        if (/\b(milk|fairlife|yogurt|cottage cheese|cheese|butter|creamer|egg|eggs|egg whites|sour cream|ricotta)\b/.test(s)) return 'Dairy';
+        if (/\b(apple|banana|strawberr|blueberr|berr|lettuce|salad|spinach|kale|cabbage|onion|garlic|potato|squash|broccoli|pepper|tomato|avocado|carrot|cilantro|lime|lemon|mushroom|produce)\b/.test(s)) return 'Fresh Produce';
+        if (/\b(frozen|ice cream|creami|taquito|pancake|waffle|nugget|whipped topping)\b/.test(s)) return 'Frozen';
+        if (/\b(ham|turkey breast|deli|salami|bacon|sausage|chicken|beef|steak|pork|shrimp|salmon)\b/.test(s)) return 'Deli';
+        if (/\b(can|canned|beans|corn|soup|tomatoes|enchilada sauce|marinara|pasta sauce|salsa|broth|tuna|pepperoncini)\b/.test(s)) return 'Canned Goods';
+        if (/\b(flour|sugar|baking|yeast|pudding|cocoa|chocolate chips|vanilla)\b/.test(s)) return 'Baking';
+        if (/\b(chip|doritos|cheetos|popcorn|pretzel|cracker|cheez-it|cookie|oreo|candy|gummy|nerds|gum|bar)\b/.test(s)) return 'Snack';
+        if (/\b(water|seltzer|soda|juice|coffee|tea|drink|shake|energy|gatorade)\b/.test(s)) return 'Beverage';
+        return 'Pantry staple';
       }
 
       function parseRecipeMacros(recipeObj) {
@@ -1284,6 +1327,110 @@
           })
         });
         if (!res.ok) throw new Error(`Airtable update failed (${res.status})`);
+      }
+
+      async function upsertPantryItemsList(itemsArray) {
+        const token = cleanToken(state.airtablePat);
+        if (!token) throw new Error('Add your Airtable PAT in ⚙️ Keys first.');
+
+        const today = localIsoDate();
+        const toUpdate = [];
+        const toCreate = [];
+
+        itemsArray.forEach(item => {
+          const cleanName = (item.name || '').trim();
+          if (!cleanName) return;
+          const norm = cleanName.toLowerCase();
+          const match = state.pantry.find(p => {
+            const pn = p.name.toLowerCase();
+            return pn === norm || (norm.length >= 5 && (pn.includes(norm) || norm.includes(pn)));
+          });
+
+          if (match) {
+            toUpdate.push({
+              id: match.id,
+              fields: {
+                'Status': 'In Stock',
+                'Last Updated': today,
+                ...(item.expiry ? { 'Expiry': item.expiry } : {})
+              }
+            });
+          } else {
+            toCreate.push({
+              fields: {
+                'Name': cleanName,
+                'Category': item.category || inferPantryCategory(cleanName),
+                'Status': 'In Stock',
+                'Last Updated': today,
+                ...(item.expiry ? { 'Expiry': item.expiry } : {})
+              }
+            });
+          }
+        });
+
+        for (let i = 0; i < toUpdate.length; i += 10) {
+          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ typecast: true, records: toUpdate.slice(i, i + 10) })
+          });
+          if (!res.ok) throw new Error(`Pantry update failed (${res.status})`);
+        }
+
+        for (let i = 0; i < toCreate.length; i += 10) {
+          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ typecast: true, records: toCreate.slice(i, i + 10) })
+          });
+          if (!res.ok) throw new Error(`Pantry create failed (${res.status})`);
+        }
+
+        return { updatedCount: toUpdate.length, createdCount: toCreate.length };
+      }
+
+      async function handleQuickManualPantryAdd() {
+        const raw = document.getElementById('manualPantryInput').value.trim();
+        if (!raw) {
+          showToast('Type at least one item name first (e.g. "fairlife milk").', true);
+          document.getElementById('manualPantryInput').focus();
+          return;
+        }
+
+        const selectedCat = document.getElementById('manualPantryCategory').value;
+        const names = raw
+          .split(/[\n,]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+
+        if (!names.length) return;
+
+        const btn = document.getElementById('btnQuickAddPantry');
+        btn.disabled = true;
+        btn.textContent = '⏳ Saving...';
+
+        try {
+          const itemsPayload = names.map(name => ({
+            name,
+            category: selectedCat === 'AUTO' ? inferPantryCategory(name) : selectedCat
+          }));
+
+          const { updatedCount, createdCount } = await upsertPantryItemsList(itemsPayload);
+          document.getElementById('manualPantryInput').value = '';
+          await syncFromAirtable(true);
+          showToast(`Pantry updated! (${updatedCount} restocked, ${createdCount} added)`);
+        } catch (err) {
+          showToast(`Pantry add error: ${err.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '+ Add to Pantry';
+        }
       }
 
       async function togglePantryItemStatus(item, btnEl) {
@@ -2167,11 +2314,6 @@ Return ONLY valid JSON:
       }
 
       async function commitParsedReceiptToAirtable() {
-        const token = cleanToken(state.airtablePat);
-        if (!token) {
-          showToast('Add your Airtable PAT in ⚙️ Keys first.', true);
-          return;
-        }
         if (!state.parsedReceiptItems.length) return;
 
         const btn = document.getElementById('btnCommitPantry');
@@ -2179,67 +2321,11 @@ Return ONLY valid JSON:
         btn.textContent = '⏳ Updating Airtable Pantry...';
 
         try {
-          const today = localIsoDate();
-          const toUpdate = [];
-          const toCreate = [];
-
-          state.parsedReceiptItems.forEach(item => {
-            const norm = item.name.trim().toLowerCase();
-            const match = state.pantry.find(p => {
-              const pn = p.name.toLowerCase();
-              return pn === norm || pn.includes(norm) || norm.includes(pn);
-            });
-
-            if (match) {
-              toUpdate.push({
-                id: match.id,
-                fields: {
-                  'Status': 'In Stock',
-                  'Last Updated': today,
-                  ...(item.expiry ? { 'Expiry': item.expiry } : {})
-                }
-              });
-            } else {
-              toCreate.push({
-                fields: {
-                  'Name': item.name.trim(),
-                  'Category': item.category,
-                  'Status': 'In Stock',
-                  'Last Updated': today,
-                  ...(item.expiry ? { 'Expiry': item.expiry } : {})
-                }
-              });
-            }
-          });
-
-          for (let i = 0; i < toUpdate.length; i += 10) {
-            const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
-              method: 'PATCH',
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({ typecast: true, records: toUpdate.slice(i, i + 10) })
-            });
-            if (!res.ok) throw new Error(`Pantry update failed (${res.status})`);
-          }
-
-          for (let i = 0; i < toCreate.length; i += 10) {
-            const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json'
-              },
-              body: JSON.stringify({ typecast: true, records: toCreate.slice(i, i + 10) })
-            });
-            if (!res.ok) throw new Error(`Pantry create failed (${res.status})`);
-          }
-
+          const { updatedCount, createdCount } = await upsertPantryItemsList(state.parsedReceiptItems);
           state.parsedReceiptItems = [];
           renderReceiptReview();
           await syncFromAirtable(true);
-          showToast(`Pantry restocked! (${toUpdate.length} updated, ${toCreate.length} added)`);
+          showToast(`Pantry restocked! (${updatedCount} updated, ${createdCount} added)`);
         } catch (err) {
           showToast(`Pantry sync error: ${err.message}`, true);
         } finally {
@@ -2424,6 +2510,15 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           document.getElementById('haveHelperText').style.display = 'none';
         };
         document.getElementById('btnGenerateMeals').onclick = generateApprovedMeals;
+
+        // Quick Manual Pantry Restock
+        document.getElementById('btnQuickAddPantry').onclick = handleQuickManualPantryAdd;
+        document.getElementById('manualPantryInput').onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleQuickManualPantryAdd();
+          }
+        };
 
         document.getElementById('btnSnapReceipt').onclick = () => {
           document.getElementById('receiptCameraInput').click();
