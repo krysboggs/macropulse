@@ -456,7 +456,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Meal Studio</span>
-            <span class="badge badge-blue mono">v3.6</span>
+            <span class="badge badge-blue mono">v3.7</span>
           </div>
           <div class="helper-text" id="statusSubtitle">Approved Recipe Vault • Airtable + Google Calendar (5–6 PM MT)</div>
         </div>
@@ -668,7 +668,7 @@
       <p class="helper-text" id="keyDiagnosticText">Automatically checks index.html storage & Setup URLs.</p>
       <div>
         <label class="helper-text">Google Gemini API Key</label>
-        <input type="password" id="cfgGeminiKey" placeholder="AIza..." />
+        <input type="password" id="cfgGeminiKey" placeholder="AIza... or AQ...." />
       </div>
       <div>
         <label class="helper-text">Gemini Model Override (Free-Tier Safe)</label>
@@ -772,7 +772,7 @@
               if (typeof val === 'string') {
                 const cv = cleanToken(val);
                 if (cv.startsWith('pat')) setSharedValue(LS_KEYS.airtablePat, cv);
-                if (cv.startsWith('AIza')) setSharedValue(LS_KEYS.geminiKey, cv);
+                if (cv.startsWith('AIza') || cv.startsWith('AQ.')) setSharedValue(LS_KEYS.geminiKey, cv);
               }
             }
           }
@@ -790,7 +790,7 @@
         }
         for (const k of LS_KEYS.geminiKey) {
           const v = cleanToken(localStorage.getItem(k));
-          if (v && v.startsWith('AIza')) { foundGemini = v; break; }
+          if (v && (v.startsWith('AIza') || v.startsWith('AQ.'))) { foundGemini = v; break; }
         }
         for (const k of LS_KEYS.geminiModel) {
           const v = (localStorage.getItem(k) || '').trim();
@@ -808,7 +808,7 @@
                 if (patMatch) foundPat = patMatch[0];
               }
               if (!foundGemini) {
-                const gemMatch = raw.match(/AIza[A-Za-z0-9_-]{25,}/);
+                const gemMatch = raw.match(/(?:AIza|AQ\.)[A-Za-z0-9._-]{25,}/);
                 if (gemMatch) foundGemini = gemMatch[0];
               }
               if (!foundModel && raw.startsWith('{')) {
@@ -847,14 +847,26 @@
         lastSuggestedNames: []
       };
 
-      function syncTrackerNavLinks() {
+      function getTrackerUrlWithKeys() {
+        const latest = discoverCredentialsFromStorage();
+        const at = cleanToken(state.airtablePat || latest.foundPat);
+        const gk = cleanToken(state.geminiKey || latest.foundGemini);
+        const gm = sanitizeModelName(state.geminiModel || latest.foundModel);
         const params = new URLSearchParams();
-        if (state.airtablePat) params.set('at', state.airtablePat);
-        if (state.geminiKey) params.set('gk', state.geminiKey);
-        if (state.geminiModel) params.set('gm', state.geminiModel);
-        const hashStr = params.toString() ? `#${params.toString()}` : '';
+        if (at) params.set('at', at);
+        if (gk) params.set('gk', gk);
+        if (gm) params.set('gm', gm);
+        return `index.html${params.toString() ? `#${params.toString()}` : ''}`;
+      }
+
+      function syncTrackerNavLinks() {
+        const href = getTrackerUrlWithKeys();
         document.querySelectorAll('.js-tracker-link').forEach(a => {
-          a.href = `index.html${hashStr}`;
+          a.href = href;
+          a.onclick = (e) => {
+            e.preventDefault();
+            window.location.href = getTrackerUrlWithKeys();
+          };
         });
       }
 
