@@ -934,16 +934,29 @@
         suggestedTargets: null
       };
 
-      function syncPlannerNavLinks() {
+      function getPlannerUrlWithKeys() {
+        const latest = discoverCredentials();
+        const at = cleanToken(state.airtablePat || latest.pat);
+        const gk = cleanToken(state.geminiKey || latest.gk);
+        const gm = sanitizeModel(state.geminiModel || latest.gm);
         const params = new URLSearchParams();
-        if (state.airtablePat) params.set('at', state.airtablePat);
-        if (state.geminiKey) params.set('gk', state.geminiKey);
-        if (state.geminiModel) params.set('gm', state.geminiModel);
-        const hashStr = params.toString() ? `#${params.toString()}` : '';
+        if (at) params.set('at', at);
+        if (gk) params.set('gk', gk);
+        if (gm) params.set('gm', gm);
+        return `planner.html${params.toString() ? `#${params.toString()}` : ''}`;
+      }
+
+      function syncPlannerNavLinks() {
+        const href = getPlannerUrlWithKeys();
         document.querySelectorAll('.js-planner-link').forEach(a => {
-          a.href = `planner.html${hashStr}`;
+          a.href = href;
+          a.onclick = (e) => {
+            e.preventDefault();
+            window.location.href = getPlannerUrlWithKeys();
+          };
         });
       }
+
 
       function persistLocal() {
         localStorage.setItem('mp_targets_v1', JSON.stringify(state.targets));
