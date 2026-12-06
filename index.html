@@ -581,7 +581,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v3.2</span>
+            <span class="badge badge-blue mono">v3.3</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -694,11 +694,12 @@
           <div class="card-header">
             <div>
               <div class="card-title" style="color:var(--emerald);">🔥 Momentum &amp; Protein Tokens</div>
-              <div class="helper-text" id="streakSubtext">Forgetting-proof tracking • 90%+ protein = 1 token</div>
+              <div class="helper-text" id="streakSubtext">90%+ protein = 1 token • 1 weekly check-in = +1 bonus token</div>
             </div>
-            <div class="flex-row">
+            <div class="flex-row" style="flex-wrap:wrap;">
               <span class="badge badge-amber mono" id="streakBadge">🔥 0d Streak</span>
-              <span class="badge badge-emerald mono" id="weeklyTokenBadge">0 / 7 Tokens</span>
+              <span class="badge badge-purple mono" id="checkInTokenBadge">🧭 Check-In: 0/1</span>
+              <span class="badge badge-emerald mono" id="weeklyTokenBadge">0 / 8 Tokens</span>
             </div>
           </div>
 
@@ -795,7 +796,7 @@
             </div>
           </div>
           <p class="helper-text">
-            Quick brain dump on how your week went (workouts, walking pad / NEAT days on school days, fullness cues, stress/cravings). Gemini pairs it with your 7-day data AND your past check-ins saved in Airtable.
+            Quick brain dump on how your week went (workouts, walking pad / NEAT days on school days, fullness cues, stress/cravings). Completing 1 check-in per week awards <strong>+1 Momentum Token</strong> and saves your reflections to Airtable.
           </p>
           <textarea id="weeklyReflectionInput" placeholder="e.g. 'I think I did okay this week—hit 4 walk days and 3 workouts and stopped eating before feeling stuffed' OR 'Rough week, sat at my desk a lot for school and grabbed sweets for a dopamine boost'"></textarea>
           <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap;">
@@ -1826,7 +1827,14 @@ Return ONLY valid JSON:
           activeDay.notes = existingOtherNotes ? `${existingOtherNotes}\n${reflectionNote}` : reflectionNote;
 
           await saveAndSync(state.activeDate);
-          showToast('Weekly review generated & saved to Airtable history!');
+
+          const dopCard = document.getElementById('dopamineCard');
+          if (dopCard) {
+            dopCard.classList.remove('goal-celebrate');
+            void dopCard.offsetWidth;
+            dopCard.classList.add('goal-celebrate');
+          }
+          showToast('🧭 Weekly Check-In saved! +1 Weekly Momentum Token earned!');
         } catch (err) {
           showToast(`Weekly check-in error: ${err.message}`, true);
         } finally {
@@ -1840,6 +1848,19 @@ Return ONLY valid JSON:
       function renderDopamineEngine(todayTot) {
         const pGoal = Math.max(1, Number(state.targets.protein) || 130);
         const hitThreshold = pGoal * 0.9;
+        const allCheckIns = getAllSavedCheckIns();
+        const totalCheckIns = allCheckIns.length;
+
+        // Check if a weekly check-in was completed within the 7-day window ending on activeDate
+        const windowStartIso = addDays(state.activeDate, -6);
+        const hasWeeklyCheckIn = allCheckIns.some(c => c.date >= windowStartIso && c.date <= state.activeDate);
+        const checkInBonus = hasWeeklyCheckIn ? 1 : 0;
+
+        const checkInBadge = document.getElementById('checkInTokenBadge');
+        if (checkInBadge) {
+          checkInBadge.textContent = hasWeeklyCheckIn ? '🧭 Check-In: 1/1 ⚡' : '🧭 Check-In: 0/1';
+          checkInBadge.className = hasWeeklyCheckIn ? 'badge badge-emerald mono' : 'badge badge-purple mono';
+        }
 
         const dotsWrap = document.getElementById('weeklyTokenDots');
         if (dotsWrap) {
@@ -1860,7 +1881,7 @@ Return ONLY valid JSON:
             dot.innerHTML = `<div>${dayShort}</div><div style="font-size:13px; margin-top:2px;">${isHit ? '⚡' : isLogged ? '✓' : '·'}</div>`;
             dotsWrap.appendChild(dot);
           }
-          document.getElementById('weeklyTokenBadge').textContent = `${weeklyTokens} / 7 Tokens`;
+          document.getElementById('weeklyTokenBadge').textContent = `${weeklyTokens + checkInBonus} / 8 Tokens`;
         }
 
         const allDates = Object.keys(state.days).sort();
@@ -1897,6 +1918,8 @@ Return ONLY valid JSON:
         const milestones = [
           { icon: '⚡', label: 'First Protein Win', unlocked: totalProteinHits >= 1 },
           { icon: '🎯', label: '5 Protein Days', unlocked: totalProteinHits >= 5 },
+          { icon: '🧭', label: 'Weekly Check-In', unlocked: totalCheckIns >= 1 },
+          { icon: '🧠', label: '4 Weekly Check-Ins', unlocked: totalCheckIns >= 4 },
           { icon: '🔥', label: '14 Days Logged', unlocked: totalLoggedDays >= 14 },
           { icon: '🏆', label: '30-Day Recomp Club', unlocked: totalLoggedDays >= 30 },
           { icon: '⚖️', label: '7 Weigh-Ins', unlocked: totalWeighIns >= 7 }
