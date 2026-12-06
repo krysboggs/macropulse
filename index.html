@@ -429,7 +429,8 @@
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .flex-row { display: flex; gap: 8px; align-items: center; }
     .grow { flex: 1; min-width: 0; }
-        /* Dopamine & Milestone Bar */
+
+    /* Dopamine & Milestone Bar */
     .dopamine-card {
       background: linear-gradient(135deg, rgba(16,185,129,0.12), rgba(167,139,250,0.10));
       border: 1px solid rgba(16,185,129,0.35);
@@ -495,7 +496,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v2.9.1</span>
+            <span class="badge badge-blue mono">v2.9.2</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -503,7 +504,7 @@
 
       <nav class="nav-tabs" aria-label="Primary Views">
         <a href="index.html" class="nav-tab active">📊 Macro Tracker</a>
-        <a href="planner.html" class="nav-tab">🍽️ Meal Studio</a>
+        <a href="planner.html" class="nav-tab js-planner-link">🍽️ Meal Studio</a>
       </nav>
 
       <div class="date-nav">
@@ -634,7 +635,7 @@
             <div class="helper-text" id="plannedDinnerMeta">Schedule dinners in Meal Studio to auto-sync here.</div>
           </div>
           <div class="flex-row">
-            <a href="planner.html" class="btn btn-sm">📅 Week</a>
+            <a href="planner.html" class="btn btn-sm js-planner-link">📅 Week</a>
             <button id="btnLogPlannedDinner" class="btn-primary btn-sm" style="display:none;">+ Log Dinner</button>
           </div>
         </section>
@@ -843,30 +844,6 @@
         return clean;
       }
 
-      function discoverCredentials() {
-        let pat = cleanToken(localStorage.getItem('mp_airtable_pat') || localStorage.getItem('airtablePat'));
-        let gk = cleanToken(localStorage.getItem('mp_gemini_key') || localStorage.getItem('geminiApiKey'));
-        let gm = localStorage.getItem('mp_gemini_model') || localStorage.getItem('geminiModel') || '';
-
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          const raw = localStorage.getItem(k) || '';
-          if (raw.startsWith('{')) {
-            try {
-              const obj = JSON.parse(raw);
-              for (const val of Object.values(obj)) {
-                if (typeof val === 'string') {
-                  const cv = cleanToken(val);
-                  if (!pat && cv.startsWith('pat') && cv.length > 25) pat = cv;
-                  if (!gk && cv.startsWith('AIza') && cv.length > 25) gk = cv;
-                }
-              }
-            } catch (_) {}
-          }
-        }
-        return { pat, gk, gm: sanitizeModel(gm) };
-      }
-
       function saveSharedCredentials(pat, gk, gm) {
         const cPat = cleanToken(pat);
         const cGk = cleanToken(gk);
@@ -881,6 +858,28 @@
         }
         localStorage.setItem('mp_gemini_model', cGm);
         localStorage.setItem('geminiModel', cGm);
+      }
+
+      function discoverCredentials() {
+        let pat = cleanToken(localStorage.getItem('mp_airtable_pat') || localStorage.getItem('airtablePat'));
+        let gk = cleanToken(localStorage.getItem('mp_gemini_key') || localStorage.getItem('geminiApiKey'));
+        let gm = localStorage.getItem('mp_gemini_model') || localStorage.getItem('geminiModel') || '';
+
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          const raw = localStorage.getItem(k) || '';
+          if (!raw) continue;
+          if (!pat) {
+            const mPat = raw.match(/pat[A-Za-z0-9._-]{25,}/);
+            if (mPat) pat = mPat[0];
+          }
+          if (!gk) {
+            const mGk = raw.match(/AIza[A-Za-z0-9_-]{25,}/);
+            if (mGk) gk = mGk[0];
+          }
+        }
+        if (pat || gk) saveSharedCredentials(pat, gk, gm);
+        return { pat, gk, gm: sanitizeModel(gm) };
       }
 
       (function ingestHash() {
@@ -935,10 +934,23 @@
         suggestedTargets: null
       };
 
+      function syncPlannerNavLinks() {
+        const params = new URLSearchParams();
+        if (state.airtablePat) params.set('at', state.airtablePat);
+        if (state.geminiKey) params.set('gk', state.geminiKey);
+        if (state.geminiModel) params.set('gm', state.geminiModel);
+        const hashStr = params.toString() ? `#${params.toString()}` : '';
+        document.querySelectorAll('.js-planner-link').forEach(a => {
+          a.href = `planner.html${hashStr}`;
+        });
+      }
+
       function persistLocal() {
         localStorage.setItem('mp_targets_v1', JSON.stringify(state.targets));
         localStorage.setItem('mp_staples_v1', JSON.stringify(state.staples));
         localStorage.setItem('mp_days_v1', JSON.stringify(state.days));
+        saveSharedCredentials(state.airtablePat, state.geminiKey, state.geminiModel);
+        syncPlannerNavLinks();
       }
 
       function getDayObj(dateIso) {
@@ -997,7 +1009,6 @@
         return Math.round(avg * 10) / 10;
       }
 
-      // Single-Row Upsert Push (prevents duplicate date rows across devices)
       async function saveAndSync(dateIso = state.activeDate) {
         state.dirtyDates.add(dateIso);
         persistLocal();
@@ -1044,7 +1055,6 @@
             fields['Trend Weight'] = day.trendWeight;
           }
 
-          // Use Airtable performUpsert on "Date" so two devices NEVER create duplicate rows
           const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
             method: 'PATCH',
             headers: {
@@ -1092,7 +1102,6 @@
           if (!dailyRes.ok) throw new Error(`Daily HTTP ${dailyRes.status}`);
           const dailyData = await dailyRes.json();
 
-          // Deduplicate records by Date (prefer record with non-empty ITEMS_JSON or highest calories)
           const byDate = new Map();
           (dailyData.records || []).forEach(rec => {
             const dIso = rec.fields?.['Date'];
@@ -1381,9 +1390,8 @@ Return ONLY valid JSON:
 
       function renderDopamineEngine(todayTot) {
         const pGoal = Math.max(1, Number(state.targets.protein) || 130);
-        const hitThreshold = pGoal * 0.9; // 90% counts as a win so perfectionism never kills momentum
+        const hitThreshold = pGoal * 0.9;
 
-        // 1. 7-Day Forgetting-Proof Protein Tokens
         const dotsWrap = document.getElementById('weeklyTokenDots');
         if (dotsWrap) {
           dotsWrap.innerHTML = '';
@@ -1406,7 +1414,6 @@ Return ONLY valid JSON:
           document.getElementById('weeklyTokenBadge').textContent = `${weeklyTokens} / 7 Tokens`;
         }
 
-        // 2. Grace-Period Streak (allows 1 missed day without resetting!) + Total Stats
         const allDates = Object.keys(state.days).sort();
         let totalLoggedDays = 0;
         let totalProteinHits = 0;
@@ -1428,9 +1435,9 @@ Return ONLY valid JSON:
           if (cTot.calories > 0) {
             streak++;
           } else if (offset === 0) {
-            continue; // Today isn't over yet
+            continue;
           } else if (!missedGraceUsed) {
-            missedGraceUsed = true; // 1-day ADHD grace shield!
+            missedGraceUsed = true;
           } else {
             break;
           }
@@ -1438,7 +1445,6 @@ Return ONLY valid JSON:
         const streakEl = document.getElementById('streakBadge');
         if (streakEl) streakEl.textContent = `🔥 ${streak}d Streak`;
 
-        // 3. Unlockable Milestone Trophies
         const milestones = [
           { icon: '⚡', label: 'First Protein Win', unlocked: totalProteinHits >= 1 },
           { icon: '🎯', label: '5 Protein Days', unlocked: totalProteinHits >= 5 },
@@ -1453,7 +1459,6 @@ Return ONLY valid JSON:
             .join('');
         }
 
-        // 4. Instant Dopamine Pulse when hitting 100% Protein on active day
         if (todayTot.protein >= pGoal && lastCelebratedDate !== state.activeDate) {
           lastCelebratedDate = state.activeDate;
           const hero = document.querySelector('.hero-macro');
@@ -1465,8 +1470,9 @@ Return ONLY valid JSON:
           showToast(`🎉 ${pGoal}g Protein Anchor Hit! +1 Weekly Token earned!`);
         }
       }
-      
+
       function renderAll() {
+        syncPlannerNavLinks();
         const day = getDayObj(state.activeDate);
         const tot = computeDayTotals(day);
         const t = state.targets;
@@ -1484,7 +1490,7 @@ Return ONLY valid JSON:
         document.getElementById('valProtein').textContent = tot.protein;
         document.getElementById('tgtProtein').textContent = t.protein;
         document.getElementById('barProtein').style.width = `${pPct}%`;
-                renderDopamineEngine(tot);
+        renderDopamineEngine(tot);
         document.getElementById('proteinCoachHint').textContent = pLeft > 0
           ? `💡 ${pLeft}g protein left — ${tot.protein === 0 ? 'start with Protein Coffee (30g)' : 'anchor next meal with 30g+ protein'}`
           : '🔥 Daily 130g+ protein target locked in!';
@@ -1646,6 +1652,7 @@ Return ONLY valid JSON:
 
       function init() {
         document.getElementById('activeModelPill').textContent = state.geminiModel;
+        syncPlannerNavLinks();
 
         document.getElementById('activeDateInput').onchange = (e) => {
           if (e.target.value) { state.activeDate = e.target.value; renderAll(); }
@@ -1660,7 +1667,6 @@ Return ONLY valid JSON:
         document.getElementById('btnPushNow').onclick = () => saveAndSync(state.activeDate);
         document.getElementById('btnPullNow').onclick = () => pullFromAirtable(false);
 
-        // Auto-pull when returning to tab or unlocking phone
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') pullFromAirtable(true);
         });
@@ -1736,6 +1742,7 @@ Return ONLY valid JSON:
           state.geminiModel = sanitizeModel(document.getElementById('cfgGeminiModel').value);
           state.airtablePat = cleanToken(document.getElementById('cfgAirtablePat').value);
           saveSharedCredentials(state.airtablePat, state.geminiKey, state.geminiModel);
+          syncPlannerNavLinks();
           document.getElementById('activeModelPill').textContent = state.geminiModel;
           document.getElementById('settingsModal').classList.remove('open');
           pullFromAirtable(false);
