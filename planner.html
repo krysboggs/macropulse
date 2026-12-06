@@ -456,14 +456,14 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Meal Studio</span>
-            <span class="badge badge-blue mono">v3.4</span>
+            <span class="badge badge-blue mono">v3.6</span>
           </div>
           <div class="helper-text" id="statusSubtitle">Approved Recipe Vault • Airtable + Google Calendar (5–6 PM MT)</div>
         </div>
       </div>
 
       <nav class="nav-tabs" aria-label="Primary Views">
-        <a href="index.html" class="nav-tab">📊 Macro Tracker</a>
+        <a href="index.html" class="nav-tab js-tracker-link">📊 Macro Tracker</a>
         <a href="planner.html" class="nav-tab active">🍽️ Meal Studio</a>
       </nav>
 
@@ -520,7 +520,7 @@
             <input type="text" id="cravingPrompt" placeholder="What are you craving? e.g. 'creamy spicy chicken pasta' or '20-min sheet pan'" />
           </div>
           <div id="haveHelperText" class="helper-text">
-            Scans your Airtable <strong>Pantry</strong> inventory (prioritizing items expiring soon) and matches recipes strictly from your approved sites.
+            Scans your Airtable <strong>Pantry</strong> inventory (prioritizing items expiring soon) and skips anything scheduled in the last 14 days or on your current plan.
           </div>
 
           <div class="row-2">
@@ -566,7 +566,7 @@
           </div>
         </section>
 
-        <!-- 4. One-Click Weekly Shopping List (Balanced in Left Column) -->
+        <!-- 4. One-Click Weekly Shopping List -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">🛒 One-Click Weekly Shopping List</div>
@@ -737,6 +737,48 @@
           .trim();
       }
 
+      function sanitizeModelName(raw) {
+        const clean = (raw || '').replace(/^models\//i, '').trim();
+        if (!clean || /image|imagen|tts|embedding|2\.5/i.test(clean)) {
+          return 'gemini-3.5-flash-lite';
+        }
+        return clean;
+      }
+
+      function setSharedValue(keys, value) {
+        const clean = cleanToken(value);
+        if (!clean) return;
+        for (const k of keys) {
+          localStorage.setItem(k, clean);
+        }
+      }
+
+      // Ingest URL hash from index.html (#at=...&gk=...) or #cfg=...
+      (function ingestHashParams() {
+        try {
+          const hash = window.location.hash.replace(/^#/, '');
+          if (!hash) return;
+          const params = new URLSearchParams(hash);
+          if (params.get('gk')) setSharedValue(LS_KEYS.geminiKey, params.get('gk'));
+          if (params.get('at')) setSharedValue(LS_KEYS.airtablePat, params.get('at'));
+          if (params.get('gm')) {
+            const gm = sanitizeModelName(params.get('gm'));
+            localStorage.setItem('mp_gemini_model', gm);
+            localStorage.setItem('geminiModel', gm);
+          }
+          if (params.get('cfg')) {
+            const decoded = JSON.parse(atob(decodeURIComponent(params.get('cfg'))));
+            for (const val of Object.values(decoded)) {
+              if (typeof val === 'string') {
+                const cv = cleanToken(val);
+                if (cv.startsWith('pat')) setSharedValue(LS_KEYS.airtablePat, cv);
+                if (cv.startsWith('AIza')) setSharedValue(LS_KEYS.geminiKey, cv);
+              }
+            }
+          }
+        } catch (_) {}
+      })();
+
       function discoverCredentialsFromStorage() {
         let foundPat = '';
         let foundGemini = '';
@@ -755,7 +797,6 @@
           if (v) { foundModel = v; break; }
         }
 
-        // Scan both localStorage and sessionStorage for any pat... or AIza... string
         [localStorage, sessionStorage].forEach(store => {
           try {
             for (let i = 0; i < store.length; i++) {
@@ -770,6 +811,13 @@
                 const gemMatch = raw.match(/AIza[A-Za-z0-9_-]{25,}/);
                 if (gemMatch) foundGemini = gemMatch[0];
               }
+              if (!foundModel && raw.startsWith('{')) {
+                try {
+                  const obj = JSON.parse(raw);
+                  if (typeof obj.model === 'string') foundModel = obj.model;
+                  if (typeof obj.geminiModel === 'string') foundModel = obj.geminiModel;
+                } catch (_) {}
+              }
             }
           } catch (_) {}
         });
@@ -779,64 +827,6 @@
 
         return { foundPat, foundGemini, foundModel };
       }
-
-        // Deep scan EVERY localStorage value (handles quoted strings, JSON objects, any key name)
-        for (let i = 0; i < localStorage.length; i++) {
-          const key = localStorage.key(i);
-          const raw = localStorage.getItem(key) || '';
-          if (!raw) continue;
-
-          if (!foundPat) {
-            const patMatch = raw.match(/pat[A-Za-z0-9._-]{25,}/);
-            if (patMatch) foundPat = patMatch[0];
-          }
-          if (!foundGemini) {
-            const gemMatch = raw.match(/AIza[A-Za-z0-9_-]{25,}/);
-            if (gemMatch) foundGemini = gemMatch[0];
-          }
-          if (!foundModel && raw.startsWith('{')) {
-            try {
-              const obj = JSON.parse(raw);
-              if (typeof obj.model === 'string') foundModel = obj.model;
-              if (typeof obj.geminiModel === 'string') foundModel = obj.geminiModel;
-            } catch (_) {}
-          }
-        }
-
-        // Mirror discovered keys into planner.html's shared keys so they never vanish
-        if (foundPat) setSharedValue(LS_KEYS.airtablePat, foundPat);
-        if (foundGemini) setSharedValue(LS_KEYS.geminiKey, foundGemini);
-
-        return { foundPat, foundGemini, foundModel };
-      }
-
-      function setSharedValue(keys, value) {
-        const clean = cleanToken(value);
-        for (const k of keys) {
-          if (clean) localStorage.setItem(k, clean);
-        }
-      }
-
-      (function ingestHashParams() {
-        try {
-          const hash = window.location.hash.replace(/^#/, '');
-          if (!hash) return;
-          const params = new URLSearchParams(hash);
-          if (params.get('gk')) setSharedValue(LS_KEYS.geminiKey, params.get('gk'));
-          if (params.get('at')) setSharedValue(LS_KEYS.airtablePat, params.get('at'));
-          if (params.get('gm')) localStorage.setItem('mp_gemini_model', params.get('gm').trim());
-          if (params.get('cfg')) {
-            const decoded = JSON.parse(atob(decodeURIComponent(params.get('cfg'))));
-            for (const val of Object.values(decoded)) {
-              if (typeof val === 'string') {
-                const cv = cleanToken(val);
-                if (cv.startsWith('pat')) setSharedValue(LS_KEYS.airtablePat, cv);
-                if (cv.startsWith('AIza')) setSharedValue(LS_KEYS.geminiKey, cv);
-              }
-            }
-          }
-        } catch (_) {}
-      })();
 
       const discovered = discoverCredentialsFromStorage();
 
@@ -853,15 +843,28 @@
         vaultQuery: '',
         vaultProtein: 'all',
         pendingImportImageB64: null,
-        pendingImportMime: null
+        pendingImportMime: null,
+        lastSuggestedNames: []
       };
 
-      function sanitizeModelName(raw) {
-        const clean = (raw || '').replace(/^models\//i, '').trim();
-        if (!clean || /image|imagen|tts|embedding|2\.5/i.test(clean)) {
-          return 'gemini-3.5-flash-lite';
+      function syncTrackerNavLinks() {
+        const params = new URLSearchParams();
+        if (state.airtablePat) params.set('at', state.airtablePat);
+        if (state.geminiKey) params.set('gk', state.geminiKey);
+        if (state.geminiModel) params.set('gm', state.geminiModel);
+        const hashStr = params.toString() ? `#${params.toString()}` : '';
+        document.querySelectorAll('.js-tracker-link').forEach(a => {
+          a.href = `index.html${hashStr}`;
+        });
+      }
+
+      function shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
         }
-        return clean;
+        return copy;
       }
 
       function updateSyncBadge(label, variant = 'emerald') {
@@ -1185,7 +1188,7 @@
         }
       }
 
-      async function callGemini({ prompt, imageBase64, imageMime, jsonMode = true }) {
+      async function callGemini({ prompt, imageBase64, imageMime, jsonMode = true, temperature = 0.35 }) {
         const gKey = cleanToken(state.geminiKey);
         if (!gKey) throw new Error('Add your Gemini API Key in ⚙️ Keys first.');
         const candidates = [
@@ -1202,7 +1205,7 @@
         const body = {
           contents: [{ parts }],
           generationConfig: {
-            temperature: 0.35,
+            temperature,
             ...(jsonMode ? { responseMimeType: 'application/json' } : {})
           }
         };
@@ -1465,6 +1468,7 @@
       }
 
       function renderAll() {
+        syncTrackerNavLinks();
         renderDomains();
         renderVaultDropdown();
         renderWeekGrid();
@@ -1497,58 +1501,119 @@
         document.getElementById('recipeModal').classList.add('open');
       }
 
+      function getBlockedMealNames(targetDate) {
+        const today = localIsoDate();
+        const cutoff14DaysAgo = addDays(today, -14);
+        const visibleWeekDates = new Set(getWeekDates(state.weekOffset));
+        const blocked = new Set();
+
+        state.meals.forEach(m => {
+          const d = (m.datePlanned || '').trim();
+          if (!d) return;
+          if (d >= cutoff14DaysAgo || visibleWeekDates.has(d) || d === targetDate) {
+            const clean = (m.name || '').trim().toLowerCase();
+            if (clean) blocked.add(clean);
+          }
+        });
+
+        return blocked;
+      }
+
       async function generateApprovedMeals() {
+        const craving = document.getElementById('cravingPrompt').value.trim();
+        if (state.genMode === 'crave' && !craving) {
+          showToast('Type what you are craving first (e.g. "spicy beef bowls" or "creamy pasta").', true);
+          document.getElementById('cravingPrompt').focus();
+          return;
+        }
+
         const btn = document.getElementById('btnGenerateMeals');
         btn.disabled = true;
         btn.textContent = '⏳ Thinking...';
 
         try {
           const targetDate = document.getElementById('genTargetDate').value || localIsoDate();
-          const craving = document.getElementById('cravingPrompt').value.trim();
-          const pantrySummary = state.pantry
-            .filter(p => !/out/i.test(p.status || ''))
-            .slice(0, 55)
+          const blockedSet = getBlockedMealNames(targetDate);
+          const blockedDisplay = Array.from(new Set(
+            state.meals
+              .filter(m => m.datePlanned && blockedSet.has(m.name.trim().toLowerCase()))
+              .map(m => `${m.name} (${m.datePlanned})`)
+          ));
+
+          const shuffledDomains = shuffleArray(state.approvedDomains);
+          const inStockItems = state.pantry.filter(p => !/out/i.test(p.status || ''));
+          const expiringFirst = [...inStockItems].sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999'));
+          const pantrySummary = [
+            ...expiringFirst.slice(0, 20),
+            ...shuffleArray(expiringFirst.slice(20))
+          ]
+            .slice(0, 50)
             .map(p => `${p.name} (${p.category}${p.expiry ? `, exp ${p.expiry}` : ''})`)
             .join('; ');
 
-          const vaultSummary = getUniqueVaultRecipes()
-            .slice(0, 45)
-            .map(r => `${r.name} [${r.sourceUrl || 'vault'}]`)
-            .join('; ');
+          const eligibleVault = shuffleArray(
+            getUniqueVaultRecipes().filter(r => !blockedSet.has(r.name.trim().toLowerCase()))
+          ).slice(0, 25);
 
-          const prompt = `You are a high-protein family meal planner for a busy user targeting 130g protein/day (recomp).
-CRITICAL RULE: Every suggested meal MUST come strictly from one of these APPROVED WEBSITES:
-${state.approvedDomains.join(', ')}
+          const modeInstruction = state.genMode === 'have'
+            ? `MODE: USE WHAT I HAVE IN PANTRY
+- Build 3 distinct high-protein dinners around the user's current Pantry items below (especially items expiring soon).
+- You may pick eligible unscheduled recipes from the Saved Vault OR find fresh recipes from the Approved Websites list.`
+            : `MODE: CRAVING SOMETHING NEW ("${craving}")
+- The user wants BRAND-NEW meal inspiration matching their craving: "${craving}".
+- Do NOT default to old vault staples unless they directly match "${craving}". Search across diverse sites from the Approved Websites list to find 3 distinct, exciting high-protein recipes matching "${craving}".`;
 
-Mode: ${state.genMode === 'have' ? 'USE WHAT I HAVE (prioritize ingredients currently in Pantry)' : `CRAVING SOMETHING NEW ("${craving || 'high-protein easy dinner'}")`}
+          const avoidRecentPrompts = state.lastSuggestedNames.length
+            ? `\nALSO AVOID repeating the 3 ideas just shown on the previous click: ${state.lastSuggestedNames.join(', ')}`
+            : '';
 
-Current Airtable Pantry Items:
+          const prompt = `You are a high-protein family meal planner targeting 130g protein/day (recomp).
+
+CRITICAL RULES:
+1. Every suggested meal MUST come strictly from one of these APPROVED WEBSITES:
+${shuffledDomains.join(', ')}
+2. STRICTLY FORBIDDEN DUPLICATES: Do NOT suggest ANY recipe that is on the current weekly meal plan, upcoming schedule, or was scheduled within the past 14 days:
+${blockedDisplay.length ? blockedDisplay.join('; ') : 'None'}${avoidRecentPrompts}
+3. Vary your website sources—do not pull all 3 meals from the same website.
+
+${modeInstruction}
+
+Current In-Stock Airtable Pantry Items:
 ${pantrySummary || 'Chicken breast, lean ground beef, cottage cheese, Greek yogurt, Mission low-carb tortillas, broccoli, sweet potatoes, salsa verde'}
 
-Existing Saved Vault Recipes:
-${vaultSummary}
+Eligible Unscheduled Vault Recipes (for reference only):
+${eligibleVault.map(r => `${r.name} [${r.sourceUrl || 'vault'}]`).join('; ') || 'None'}
 
-Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic dinner recipes from the approved domains above:
+Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic dinner recipes:
 {
   "meals": [
     {
       "name": "Exact Recipe Title",
-      "sourceDomain": "budgetbytes.com",
-      "sourceUrl": "https://www.budgetbytes.com/...",
+      "sourceDomain": "wellplated.com",
+      "sourceUrl": "https://www.wellplated.com/...",
       "proteinGrams": 45,
       "calories": 440,
       "carbsGrams": 35,
       "fatGrams": 12,
-      "matchedPantryItems": ["chicken breast", "salsa verde"],
+      "matchedPantryItems": ["chicken breast", "broccoli"],
       "recipeMarkdown": "**Ingredients (4 servings):**\\n- ...\\n\\n**Method:**\\n1. ...\\n\\n**Recomp Serving:**\\n~440 kcal | 45g Protein | 35g Carbs | 12g Fat",
       "adhdHack": "1-sentence low-friction prep note"
     }
   ]
 }`;
 
-          const raw = await callGemini({ prompt, jsonMode: true });
+          const raw = await callGemini({ prompt, jsonMode: true, temperature: 0.85 });
           const parsed = JSON.parse(raw);
-          const list = Array.isArray(parsed.meals) ? parsed.meals : [];
+          const list = (Array.isArray(parsed.meals) ? parsed.meals : []).filter(m => {
+            const cleanName = (m.name || '').trim().toLowerCase();
+            if (!cleanName || blockedSet.has(cleanName)) return false;
+            for (const b of blockedSet) {
+              if (b.length > 6 && (cleanName.includes(b) || b.includes(cleanName))) return false;
+            }
+            return true;
+          });
+
+          state.lastSuggestedNames = list.map(m => m.name);
           renderProposals(list, targetDate);
         } catch (err) {
           showToast(`Meal generation error: ${err.message}`, true);
@@ -1562,7 +1627,7 @@ Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic di
         const box = document.getElementById('proposalList');
         box.innerHTML = '';
         if (!meals.length) {
-          box.innerHTML = '<div class="helper-text">No meals returned. Try adjusting your prompt.</div>';
+          box.innerHTML = '<div class="helper-text">No fresh unscheduled meals matched. Try clicking Generate again!</div>';
           return;
         }
 
@@ -2030,6 +2095,7 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         document.getElementById('genTargetDate').value = today;
         document.getElementById('assignDateInput').value = today;
         document.getElementById('modelBadge').textContent = state.geminiModel;
+        syncTrackerNavLinks();
 
         document.getElementById('btnRefreshAll').onclick = () => syncFromAirtable(false);
 
@@ -2044,7 +2110,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           document.getElementById('keyDiagnosticText').textContent = diag;
           document.getElementById('settingsModal').classList.add('open');
         };
-
         document.getElementById('btnCloseSettings').onclick = () => {
           document.getElementById('settingsModal').classList.remove('open');
         };
@@ -2064,8 +2129,10 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
 
           setSharedValue(LS_KEYS.geminiKey, state.geminiKey);
           localStorage.setItem('mp_gemini_model', state.geminiModel);
+          localStorage.setItem('geminiModel', state.geminiModel);
           setSharedValue(LS_KEYS.airtablePat, state.airtablePat);
 
+          syncTrackerNavLinks();
           document.getElementById('modelBadge').textContent = state.geminiModel;
           document.getElementById('settingsModal').classList.remove('open');
           syncFromAirtable(false);
