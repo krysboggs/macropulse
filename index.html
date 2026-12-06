@@ -169,7 +169,7 @@
     }
     .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 8px; }
 
-    input[type="text"], input[type="number"], input[type="password"], input[type="date"], textarea {
+    input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="time"], select, textarea {
       width: 100%;
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -180,7 +180,7 @@
       padding: 8px 11px;
       outline: none;
     }
-    input:focus, textarea:focus { border-color: var(--emerald); }
+    input:focus, select:focus, textarea:focus { border-color: var(--emerald); }
     textarea { resize: vertical; min-height: 68px; }
 
     .main-grid {
@@ -359,20 +359,61 @@
     .staple-name { font-weight: 700; font-size: 12px; color: var(--text); }
     .staple-meta { font-size: 11px; color: var(--emerald); font-family: 'JetBrains Mono', monospace; }
 
-    .log-list { display: flex; flex-direction: column; gap: 8px; }
-    .log-row {
+    /* Grouped Meal Cards */
+    .meal-groups-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .meal-group-card {
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 12px;
+      border-radius: 13px;
+      overflow: hidden;
+    }
+    .meal-group-header {
+      background: linear-gradient(90deg, rgba(31, 41, 60, 0.95), rgba(24, 32, 47, 0.95));
+      padding: 11px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .meal-group-header:hover { background: var(--surface-3); }
+    .meal-group-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .meal-group-name { font-weight: 800; font-size: 14px; color: var(--text); }
+    .meal-group-rollup {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      font-family: 'JetBrains Mono', monospace;
+      margin-top: 2px;
+    }
+    .meal-group-items {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .meal-group-card.collapsed .meal-group-items { display: none; }
+    .meal-group-card.collapsed .meal-group-header { border-bottom: none; }
+
+    .log-row {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 8px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
     .log-info { min-width: 0; flex: 1; }
-    .log-name { font-weight: 700; font-size: 13px; color: var(--text); }
-    .log-macros { font-size: 11.5px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
+    .log-name { font-weight: 600; font-size: 12.5px; color: var(--text); }
+    .log-macros { font-size: 11px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
     .log-actions { display: flex; gap: 5px; flex-shrink: 0; }
 
     .coach-box {
@@ -522,7 +563,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v2.9.5</span>
+            <span class="badge badge-blue mono">v3.0</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -685,12 +726,26 @@
             <span class="badge badge-purple mono" id="activeModelPill">gemini-3.5-flash-lite</span>
           </div>
           <textarea id="foodInput" placeholder="What did you eat? e.g. '2 tbsp ketchup, 6oz chicken breast' or paste screenshot (Ctrl+V / Cmd+V)..."></textarea>
-          <div class="flex-row" style="justify-content:flex-end; flex-wrap:wrap;">
-            <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" />
-            <input type="file" id="photoInput" accept="image/*" style="display:none;" />
-            <button id="btnSnapFood" class="btn-sm">📸 Snap</button>
-            <button id="btnPhotoFood" class="btn-sm">🖼️ Photo</button>
-            <button id="btnLogFood" class="btn-primary">Log Food +</button>
+          <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div class="flex-row" style="flex-wrap:wrap; gap:6px;">
+              <select id="logMealGroupSelect" style="width:auto; padding:6px 9px; font-size:12px;" title="Meal Group">
+                <option value="AUTO">🕒 Auto Meal (by time)</option>
+                <option value="☕ Breakfast">☕ Breakfast</option>
+                <option value="☀️ Lunch">☀️ Lunch</option>
+                <option value="🍿 Snack">🍿 Snack</option>
+                <option value="🌙 Dinner">🌙 Dinner</option>
+                <option value="CUSTOM">+ Custom Meal Name...</option>
+              </select>
+              <input type="text" id="logCustomMealInput" placeholder="Meal name (e.g. Post-Workout)" style="display:none; width:155px; padding:6px 9px; font-size:12px;" />
+              <input type="time" id="logMealTimeInput" style="width:auto; padding:5px 8px; font-size:12px;" title="Time eaten (defaults to now)" />
+            </div>
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" />
+              <input type="file" id="photoInput" accept="image/*" style="display:none;" />
+              <button id="btnSnapFood" class="btn-sm">📸 Snap</button>
+              <button id="btnPhotoFood" class="btn-sm">🖼️ Photo</button>
+              <button id="btnLogFood" class="btn-primary">Log Food +</button>
+            </div>
           </div>
         </section>
 
@@ -704,10 +759,13 @@
 
         <section class="card">
           <div class="card-header">
-            <div class="card-title">📋 Food Log <span class="badge badge-blue mono" id="logCountBadge">0 items</span></div>
-            <button id="btnClearDay" class="btn-sm">Clear Day</button>
+            <div class="card-title">📋 Food Log by Meal <span class="badge badge-blue mono" id="logCountBadge">0 meals • 0 items</span></div>
+            <div class="flex-row">
+              <button id="btnToggleExpandAll" class="btn-sm">Collapse All</button>
+              <button id="btnClearDay" class="btn-sm">Clear Day</button>
+            </div>
           </div>
-          <div class="log-list" id="foodLogList"></div>
+          <div class="meal-groups-wrap" id="foodLogList"></div>
         </section>
 
         <section class="card">
@@ -836,6 +894,44 @@
     </div>
   </div>
 
+  <!-- Edit Meal Group & Timestamp Modal -->
+  <div class="modal-backdrop" id="editMealGroupModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 style="font-size:16px; font-weight:800;">🕒 Edit Meal Time &amp; Group</h3>
+        <button id="btnCloseEditMealGroup" class="btn-sm">✕</button>
+      </div>
+      <p class="helper-text">Adjust when you actually ate this meal or move all its ingredients into another meal slot.</p>
+      <div class="row-2">
+        <div>
+          <label class="helper-text">Time Eaten</label>
+          <input type="time" id="editMealGroupTime" />
+        </div>
+        <div>
+          <label class="helper-text">Quick Preset</label>
+          <select id="editMealGroupPreset">
+            <option value="">Keep custom name below</option>
+            <option value="☕ Breakfast">☕ Breakfast</option>
+            <option value="☀️ Lunch">☀️ Lunch</option>
+            <option value="🍿 Snack">🍿 Snack</option>
+            <option value="🌙 Dinner">🌙 Dinner</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="helper-text">Meal Label</label>
+        <input type="text" id="editMealGroupName" placeholder="e.g. ☀️ Lunch" />
+      </div>
+      <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap;">
+        <label class="helper-text" style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="chkAutoClassifyFromTime" style="width:auto;" />
+          Auto-update meal label from new time
+        </label>
+        <button id="btnSaveEditMealGroup" class="btn-primary">Update Meal</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Edit Item Modal -->
   <div class="modal-backdrop" id="editItemModal">
     <div class="modal-card">
@@ -844,6 +940,10 @@
         <button id="btnCloseEditItem" class="btn-sm">✕</button>
       </div>
       <div><label class="helper-text">Food Name</label><input type="text" id="editItemName" /></div>
+      <div class="row-2">
+        <div><label class="helper-text">Meal Group</label><input type="text" id="editItemMealGroup" placeholder="e.g. ☀️ Lunch" /></div>
+        <div><label class="helper-text">Time Eaten</label><input type="time" id="editItemMealTime" /></div>
+      </div>
       <div class="row-2">
         <div><label class="helper-text">Protein (g)</label><input type="number" id="editItemProtein" /></div>
         <div><label class="helper-text">Calories (kcal)</label><input type="number" id="editItemCalories" /></div>
@@ -984,6 +1084,48 @@
         return `${y}-${m}-${d}`;
       }
 
+      function currentTimeHHMM(dt = new Date()) {
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        return `${hh}:${mm}`;
+      }
+
+      function formatTime12h(hhmm) {
+        if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return '';
+        const [hStr, mStr] = hhmm.split(':');
+        let h = parseInt(hStr, 10);
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${h}:${mStr} ${ampm}`;
+      }
+
+      function mealGroupFromTime(hhmm) {
+        if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) {
+          const now = new Date();
+          hhmm = currentTimeHHMM(now);
+        }
+        const [h, m] = hhmm.split(':').map(Number);
+        const decimalHour = h + (m / 60);
+        if (decimalHour < 11) return '☕ Breakfast';
+        if (decimalHour < 15.5) return '☀️ Lunch';
+        if (decimalHour < 17.5) return '🍿 Snack';
+        return '🌙 Dinner';
+      }
+
+      function resolveSelectedMealMeta() {
+        const sel = document.getElementById('logMealGroupSelect').value;
+        const timeInput = document.getElementById('logMealTimeInput').value || currentTimeHHMM();
+        let mealGroup = '';
+        if (sel === 'AUTO') {
+          mealGroup = mealGroupFromTime(timeInput);
+        } else if (sel === 'CUSTOM') {
+          mealGroup = document.getElementById('logCustomMealInput').value.trim() || mealGroupFromTime(timeInput);
+        } else {
+          mealGroup = sel;
+        }
+        return { mealGroup, mealTime: timeInput };
+      }
+
       function addDays(iso, delta) {
         const [y, m, d] = iso.split('-').map(Number);
         return localIsoDate(new Date(y, m - 1, d + delta));
@@ -1001,6 +1143,8 @@
         plannedMeals: [],
         trendMode: 'macros',
         editingIdx: -1,
+        editingMealGroupKey: null,
+        collapsedGroups: new Set(),
         suggestedTargets: null
       };
 
@@ -1080,6 +1224,38 @@
         }, { protein: 0, calories: 0, carbs: 0, fat: 0, fiber: 0 });
       }
 
+      function groupFoodLog(items) {
+        const groups = {};
+        (items || []).forEach((item, index) => {
+          const groupName = (item.mealGroup || '').trim() || '📝 Unassigned Meal';
+          const groupTime = (item.mealTime || '').trim();
+          const key = `${groupName}__${groupTime}`;
+          if (!groups[key]) {
+            groups[key] = {
+              key,
+              name: groupName,
+              time: groupTime,
+              items: [],
+              totals: { protein: 0, calories: 0, carbs: 0, fat: 0, fiber: 0 }
+            };
+          }
+          groups[key].items.push({ ...item, originalIndex: index });
+          groups[key].totals.protein += Number(item.protein || 0);
+          groups[key].totals.calories += Number(item.calories || 0);
+          groups[key].totals.carbs += Number(item.carbs || 0);
+          groups[key].totals.fat += Number(item.fat || 0);
+          groups[key].totals.fiber += Number(item.fiber || 0);
+        });
+
+        const defaultOrder = { '☕ Breakfast': 1, '☀️ Lunch': 2, '🍿 Snack': 3, '🌙 Dinner': 4 };
+        return Object.values(groups).sort((a, b) => {
+          if (a.time && b.time && a.time !== b.time) return a.time.localeCompare(b.time);
+          const oa = defaultOrder[a.name] || 9;
+          const ob = defaultOrder[b.name] || 9;
+          return oa - ob;
+        });
+      }
+
       function computeTrendWeight(dateIso) {
         const weights = [];
         for (let i = 6; i >= 0; i--) {
@@ -1112,7 +1288,7 @@
           if (trendW) day.trendWeight = trendW;
 
           const humanSummary = day.items.length
-            ? day.items.map(i => `${i.name} (${i.calories} kcal, ${i.protein}g P, ${i.carbs}C/${i.fat}F/${i.fiber}Fib)`).join('; ')
+            ? day.items.map(i => `${i.mealGroup ? `[${i.mealGroup}${i.mealTime ? ' ' + formatTime12h(i.mealTime) : ''}] ` : ''}${i.name} (${i.calories} kcal, ${i.protein}g P, ${i.carbs}C/${i.fat}F/${i.fiber}Fib)`).join('; ')
             : 'Logged via MacroPulse AI';
           const cleanNotes = (day.notes || '')
             .replace(/\n?\[ITEMS_JSON:[\s\S]*?\]\s*$/, '')
@@ -1166,7 +1342,6 @@
             })
           });
 
-          // If user hasn't added Body Fat (%) / Muscle Mass (lb) columns in Airtable yet, retry with baseFields (data is still preserved in BODYCOMP_JSON)
           if (res.status === 422 && (extendedFields['Body Fat (%)'] !== undefined || extendedFields['Muscle Mass (lb)'] !== undefined)) {
             res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
               method: 'PATCH',
@@ -1250,6 +1425,8 @@
             if (!parsedItems && ((f['Calories'] || 0) > 0 || (f['Protein (g)'] || 0) > 0)) {
               parsedItems = [{
                 name: notesRaw.split('\n')[0].slice(0, 90) || 'Airtable Logged Day',
+                mealGroup: '📝 Logged Day',
+                mealTime: '',
                 calories: f['Calories'] || 0,
                 protein: f['Protein (g)'] || 0,
                 carbs: f['Carbs (g)'] || 0,
@@ -1399,6 +1576,7 @@ Return ONLY valid JSON:
         btn.textContent = '⏳ Parsing...';
 
         try {
+          const { mealGroup, mealTime } = resolveSelectedMealMeta();
           const prompt = `Parse the user's food entry or nutrition label/meal photo into accurate macronutrients.
 User input: "${text || 'Analyze attached food/nutrition label image'}"
 Return ONLY valid JSON:
@@ -1416,6 +1594,8 @@ Return ONLY valid JSON:
           newItems.forEach(it => {
             day.items.push({
               name: it.name || 'Food Item',
+              mealGroup,
+              mealTime,
               protein: Math.round(Number(it.protein) || 0),
               calories: Math.round(Number(it.calories) || 0),
               carbs: Math.round(Number(it.carbs) || 0),
@@ -1425,8 +1605,9 @@ Return ONLY valid JSON:
           });
 
           document.getElementById('foodInput').value = '';
+          document.getElementById('logMealTimeInput').value = currentTimeHHMM();
           await saveAndSync(state.activeDate);
-          showToast(`Logged ${newItems.length} item(s) & synced!`);
+          showToast(`Logged ${newItems.length} item(s) under ${mealGroup}!`);
         } catch (err) {
           showToast(`Parse error: ${err.message}`, true);
         } finally {
@@ -1653,8 +1834,11 @@ Return ONLY valid JSON:
         const carbMatch = blob.match(/(\d{1,3})\s*g\s*(?:carbs|c\b)/i);
         const fatMatch = blob.match(/(\d{1,3})\s*g\s*(?:fat|f\b)/i);
         const fibMatch = blob.match(/(\d{1,2})\s*g\s*(?:fiber|fib\b)/i);
+        const isLunch = (meal.mealType || []).some(t => /lunch/i.test(t));
         return {
           name: meal.name,
+          mealGroup: isLunch ? '☀️ Lunch' : '🌙 Dinner',
+          mealTime: isLunch ? '12:30' : '17:30',
           protein: pMatch ? parseInt(pMatch[1], 10) : 40,
           calories: cMatch ? parseInt(cMatch[1], 10) : 420,
           carbs: carbMatch ? parseInt(carbMatch[1], 10) : 32,
@@ -1712,6 +1896,122 @@ Return ONLY valid JSON:
 
           row.appendChild(btn);
           container.appendChild(row);
+        });
+      }
+
+      function renderGroupedFoodLog(day, targets) {
+        const list = document.getElementById('foodLogList');
+        const groups = groupFoodLog(day.items);
+        document.getElementById('logCountBadge').textContent = `${groups.length} meal${groups.length === 1 ? '' : 's'} • ${day.items.length} item${day.items.length === 1 ? '' : 's'}`;
+        list.innerHTML = '';
+
+        if (!day.items.length) {
+          list.innerHTML = '<div class="helper-text" style="text-align:center; padding:14px;">Nothing logged yet — tap a 1-Tap Staple above or type/snap what you ate.</div>';
+          return;
+        }
+
+        const pTarget = Math.max(1, Number(targets.protein) || 130);
+
+        groups.forEach(grp => {
+          const card = document.createElement('div');
+          const isCollapsed = state.collapsedGroups.has(grp.key);
+          card.className = 'meal-group-card' + (isCollapsed ? ' collapsed' : '');
+
+          const proteinSharePct = Math.round((grp.totals.protein / pTarget) * 100);
+          const formattedTime = formatTime12h(grp.time);
+
+          const header = document.createElement('div');
+          header.className = 'meal-group-header';
+          header.innerHTML = `
+            <div class="grow">
+              <div class="meal-group-title-row">
+                <span class="mono" style="font-size:11px; color:var(--text-muted);">${isCollapsed ? '▶' : '▼'}</span>
+                <span class="meal-group-name">${escapeHtml(grp.name)}</span>
+                ${formattedTime ? `<span class="badge badge-blue mono">🕒 ${escapeHtml(formattedTime)}</span>` : ''}
+                <span class="badge badge-emerald mono">${proteinSharePct}% Daily Protein</span>
+              </div>
+              <div class="meal-group-rollup">
+                <strong>${grp.totals.protein}g P</strong> • <strong>${grp.totals.calories} kcal</strong> • ${grp.totals.carbs}C / ${grp.totals.fat}F / ${grp.totals.fiber}Fib (${grp.items.length} item${grp.items.length === 1 ? '' : 's'})
+              </div>
+            </div>
+          `;
+
+          header.onclick = (e) => {
+            if (e.target.closest('button')) return;
+            if (state.collapsedGroups.has(grp.key)) state.collapsedGroups.delete(grp.key);
+            else state.collapsedGroups.add(grp.key);
+            renderAll();
+          };
+
+          const hdrActions = document.createElement('div');
+          hdrActions.className = 'flex-row';
+
+          const editTimeBtn = document.createElement('button');
+          editTimeBtn.className = 'btn-sm';
+          editTimeBtn.textContent = '🕒 Time / Meal';
+          editTimeBtn.title = 'Edit timestamp or meal group for all items in this meal';
+          editTimeBtn.onclick = (e) => {
+            e.stopPropagation();
+            state.editingMealGroupKey = grp.key;
+            document.getElementById('editMealGroupTime').value = grp.time || currentTimeHHMM();
+            document.getElementById('editMealGroupName').value = grp.name;
+            document.getElementById('editMealGroupPreset').value = ['☕ Breakfast', '☀️ Lunch', '🍿 Snack', '🌙 Dinner'].includes(grp.name) ? grp.name : '';
+            document.getElementById('chkAutoClassifyFromTime').checked = false;
+            document.getElementById('editMealGroupModal').classList.add('open');
+          };
+
+          hdrActions.appendChild(editTimeBtn);
+          header.appendChild(hdrActions);
+          card.appendChild(header);
+
+          const itemsWrap = document.createElement('div');
+          itemsWrap.className = 'meal-group-items';
+
+          grp.items.forEach(it => {
+            const idx = it.originalIndex;
+            const row = document.createElement('div');
+            row.className = 'log-row';
+            row.innerHTML = `
+              <div class="log-info">
+                <div class="log-name">${escapeHtml(it.name)}</div>
+                <div class="log-macros">${it.protein}g P • ${it.calories} kcal • ${it.carbs}C / ${it.fat}F / ${it.fiber}Fib</div>
+              </div>
+            `;
+            const acts = document.createElement('div');
+            acts.className = 'log-actions';
+
+            const ed = document.createElement('button');
+            ed.className = 'btn-sm';
+            ed.textContent = 'Edit';
+            ed.onclick = () => {
+              state.editingIdx = idx;
+              document.getElementById('editItemName').value = it.name;
+              document.getElementById('editItemMealGroup').value = it.mealGroup || grp.name;
+              document.getElementById('editItemMealTime').value = it.mealTime || grp.time || currentTimeHHMM();
+              document.getElementById('editItemProtein').value = it.protein;
+              document.getElementById('editItemCalories').value = it.calories;
+              document.getElementById('editItemCarbs').value = it.carbs;
+              document.getElementById('editItemFat').value = it.fat;
+              document.getElementById('editItemFiber').value = it.fiber;
+              document.getElementById('editItemModal').classList.add('open');
+            };
+
+            const rm = document.createElement('button');
+            rm.className = 'btn-sm btn-danger';
+            rm.textContent = '×';
+            rm.onclick = async () => {
+              day.items.splice(idx, 1);
+              await saveAndSync(state.activeDate);
+            };
+
+            acts.appendChild(ed);
+            acts.appendChild(rm);
+            row.appendChild(acts);
+            itemsWrap.appendChild(row);
+          });
+
+          card.appendChild(itemsWrap);
+          list.appendChild(card);
         });
       }
 
@@ -1836,60 +2136,15 @@ Return ONLY valid JSON:
             <span class="staple-meta">${st.protein}g P • ${st.calories} kcal</span>
           `;
           b.onclick = async () => {
-            day.items.push({ ...st });
+            const { mealGroup, mealTime } = resolveSelectedMealMeta();
+            day.items.push({ ...st, mealGroup, mealTime });
             await saveAndSync(state.activeDate);
-            showToast(`Added ${st.name}`);
+            showToast(`Added ${st.name} to ${mealGroup}`);
           };
           sGrid.appendChild(b);
         });
 
-        const list = document.getElementById('foodLogList');
-        document.getElementById('logCountBadge').textContent = `${day.items.length} items`;
-        list.innerHTML = '';
-
-        if (!day.items.length) {
-          list.innerHTML = '<div class="helper-text" style="text-align:center; padding:14px;">Nothing logged yet — tap a 1-Tap Staple above or type/snap what you ate.</div>';
-        } else {
-          day.items.forEach((it, idx) => {
-            const row = document.createElement('div');
-            row.className = 'log-row';
-            row.innerHTML = `
-              <div class="log-info">
-                <div class="log-name">${escapeHtml(it.name)}</div>
-                <div class="log-macros">${it.protein}g P • ${it.calories} kcal • ${it.carbs}C / ${it.fat}F / ${it.fiber}Fib</div>
-              </div>
-            `;
-            const acts = document.createElement('div');
-            acts.className = 'log-actions';
-
-            const ed = document.createElement('button');
-            ed.className = 'btn-sm';
-            ed.textContent = 'Edit';
-            ed.onclick = () => {
-              state.editingIdx = idx;
-              document.getElementById('editItemName').value = it.name;
-              document.getElementById('editItemProtein').value = it.protein;
-              document.getElementById('editItemCalories').value = it.calories;
-              document.getElementById('editItemCarbs').value = it.carbs;
-              document.getElementById('editItemFat').value = it.fat;
-              document.getElementById('editItemFiber').value = it.fiber;
-              document.getElementById('editItemModal').classList.add('open');
-            };
-
-            const rm = document.createElement('button');
-            rm.className = 'btn-sm btn-danger';
-            rm.textContent = '×';
-            rm.onclick = async () => {
-              day.items.splice(idx, 1);
-              await saveAndSync(state.activeDate);
-            };
-
-            acts.appendChild(ed);
-            acts.appendChild(rm);
-            row.appendChild(acts);
-            list.appendChild(row);
-          });
-        }
+        renderGroupedFoodLog(day, t);
       }
 
       function setTrendTab(mode) {
@@ -1903,7 +2158,14 @@ Return ONLY valid JSON:
 
       function init() {
         document.getElementById('activeModelPill').textContent = state.geminiModel;
+        document.getElementById('logMealTimeInput').value = currentTimeHHMM();
         syncPlannerNavLinks();
+
+        document.getElementById('logMealGroupSelect').onchange = (e) => {
+          const customInput = document.getElementById('logCustomMealInput');
+          customInput.style.display = e.target.value === 'CUSTOM' ? 'inline-block' : 'none';
+          if (e.target.value === 'CUSTOM') customInput.focus();
+        };
 
         document.getElementById('activeDateInput').onchange = (e) => {
           if (e.target.value) { state.activeDate = e.target.value; renderAll(); }
@@ -1961,6 +2223,20 @@ Return ONLY valid JSON:
             }
           }
         });
+
+        document.getElementById('btnToggleExpandAll').onclick = () => {
+          const day = getDayObj(state.activeDate);
+          const groups = groupFoodLog(day.items);
+          const btn = document.getElementById('btnToggleExpandAll');
+          if (state.collapsedGroups.size > 0) {
+            state.collapsedGroups.clear();
+            btn.textContent = 'Collapse All';
+          } else {
+            groups.forEach(g => state.collapsedGroups.add(g.key));
+            btn.textContent = 'Expand All';
+          }
+          renderAll();
+        };
 
         document.getElementById('btnClearDay').onclick = async () => {
           const day = getDayObj(state.activeDate);
@@ -2057,12 +2333,43 @@ Return ONLY valid JSON:
           showToast('Saved Withings Body+ metrics & synced!');
         };
 
+        // Edit Meal Group & Timestamp Modal Events
+        document.getElementById('editMealGroupPreset').onchange = (e) => {
+          if (e.target.value) {
+            document.getElementById('editMealGroupName').value = e.target.value;
+          }
+        };
+        document.getElementById('btnCloseEditMealGroup').onclick = () => {
+          document.getElementById('editMealGroupModal').classList.remove('open');
+        };
+        document.getElementById('btnSaveEditMealGroup').onclick = async () => {
+          const day = getDayObj(state.activeDate);
+          const newTime = document.getElementById('editMealGroupTime').value.trim();
+          const autoClassify = document.getElementById('chkAutoClassifyFromTime').checked;
+          const typedName = document.getElementById('editMealGroupName').value.trim();
+          const finalName = autoClassify ? mealGroupFromTime(newTime) : (typedName || mealGroupFromTime(newTime));
+
+          day.items.forEach(it => {
+            const itemKey = `${(it.mealGroup || '').trim() || '📝 Unassigned Meal'}__${(it.mealTime || '').trim()}`;
+            if (itemKey === state.editingMealGroupKey) {
+              it.mealGroup = finalName;
+              it.mealTime = newTime;
+            }
+          });
+
+          document.getElementById('editMealGroupModal').classList.remove('open');
+          await saveAndSync(state.activeDate);
+          showToast(`Updated meal to ${finalName}${newTime ? ` (${formatTime12h(newTime)})` : ''}!`);
+        };
+
         document.getElementById('btnCloseEditItem').onclick = () => document.getElementById('editItemModal').classList.remove('open');
         document.getElementById('btnSaveEditItem').onclick = async () => {
           const day = getDayObj(state.activeDate);
           if (state.editingIdx >= 0 && day.items[state.editingIdx]) {
             day.items[state.editingIdx] = {
               name: document.getElementById('editItemName').value.trim() || 'Food Item',
+              mealGroup: document.getElementById('editItemMealGroup').value.trim() || '📝 Unassigned Meal',
+              mealTime: document.getElementById('editItemMealTime').value.trim(),
               protein: Number(document.getElementById('editItemProtein').value) || 0,
               calories: Number(document.getElementById('editItemCalories').value) || 0,
               carbs: Number(document.getElementById('editItemCarbs').value) || 0,
