@@ -91,13 +91,14 @@
       border-radius: 999px;
       padding: 3px;
       gap: 4px;
+      flex-wrap: wrap;
     }
     .nav-tab {
       text-decoration: none;
       color: var(--text-dim);
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 999px;
       transition: all 0.15s;
       display: inline-flex;
@@ -276,10 +277,16 @@
       border-radius: 12px;
       padding: 10px 12px;
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 10px;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .weight-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 440px) {
+      .weight-metrics-grid { grid-template-columns: repeat(2, 1fr); }
     }
 
     .trend-bars {
@@ -413,6 +420,16 @@
       gap: 12px;
     }
 
+    .withings-dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 12px;
+      padding: 11px;
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .toast {
       position: fixed;
       bottom: 18px;
@@ -436,6 +453,7 @@
 
     .helper-text { font-size: 11.5px; color: var(--text-dim); }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .flex-row { display: flex; gap: 8px; align-items: center; }
     .grow { flex: 1; min-width: 0; }
 
@@ -504,7 +522,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v2.9.4</span>
+            <span class="badge badge-blue mono">v2.9.5</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -588,15 +606,28 @@
           </div>
 
           <div class="weight-strip">
-            <div>
-              <div class="helper-text" style="font-size:10.5px; text-transform:uppercase; font-weight:700;">Scale / Trend</div>
-              <div class="mono" style="font-weight:700;"><span id="valScaleWeight">—</span> / <span id="valTrendWeight" style="color:var(--blue);">—</span> lb</div>
+            <div class="card-header">
+              <span class="helper-text" style="font-size:10.5px; text-transform:uppercase; font-weight:800;">⚖️ Withings Body+ Metrics</span>
+              <button id="btnWeighIn" class="btn-primary btn-sm">+ Weigh-in</button>
             </div>
-            <div>
-              <div class="helper-text" style="font-size:10.5px; text-transform:uppercase; font-weight:700;">Est. TDEE</div>
-              <div class="mono" style="font-weight:700; color:var(--blue);"><span id="valTdee">2,050</span> kcal</div>
+            <div class="weight-metrics-grid">
+              <div>
+                <div class="helper-text" style="font-size:10px; text-transform:uppercase; font-weight:700;">Scale / Trend</div>
+                <div class="mono" style="font-weight:700; font-size:12.5px;"><span id="valScaleWeight">—</span> / <span id="valTrendWeight" style="color:var(--blue);">—</span> lb</div>
+              </div>
+              <div>
+                <div class="helper-text" style="font-size:10px; text-transform:uppercase; font-weight:700;">Body Fat</div>
+                <div class="mono" style="font-weight:700; font-size:12.5px; color:var(--amber);"><span id="valBodyFat">—</span>%</div>
+              </div>
+              <div>
+                <div class="helper-text" style="font-size:10px; text-transform:uppercase; font-weight:700;">Muscle Mass</div>
+                <div class="mono" style="font-weight:700; font-size:12.5px; color:var(--emerald);"><span id="valMuscleMass">—</span> lb</div>
+              </div>
+              <div>
+                <div class="helper-text" style="font-size:10px; text-transform:uppercase; font-weight:700;">Est. TDEE</div>
+                <div class="mono" style="font-weight:700; font-size:12.5px; color:var(--blue);"><span id="valTdee">2,050</span></div>
+              </div>
             </div>
-            <button id="btnWeighIn" class="btn-sm">+ Weigh-in</button>
           </div>
         </section>
         
@@ -629,6 +660,8 @@
             <div class="nav-tabs">
               <button id="trendTabMacros" class="nav-tab active" style="border:none;">Macros</button>
               <button id="trendTabWeight" class="nav-tab" style="border:none;">Weight</button>
+              <button id="trendTabBodyFat" class="nav-tab" style="border:none;">Fat %</button>
+              <button id="trendTabMuscle" class="nav-tab" style="border:none;">Muscle</button>
             </div>
           </div>
           <div class="trend-bars" id="trendBars"></div>
@@ -683,7 +716,7 @@
             <span class="badge badge-purple">7-Day Review</span>
           </div>
           <p class="helper-text">
-            Quick brain dump on how your week went (workouts, walking pad / NEAT days on school days, fullness cues, stress/cravings). Gemini pairs it with your 7-day food &amp; weight data to give you concise wins, tweaks, and a macro adjustment check.
+            Quick brain dump on how your week went (workouts, walking pad / NEAT days on school days, fullness cues, stress/cravings). Gemini pairs it with your 7-day food, weight, body fat %, and muscle mass data to give you concise wins, tweaks, and a macro adjustment check.
           </p>
           <textarea id="weeklyReflectionInput" placeholder="e.g. 'I think I did okay this week—hit 4 walk days and 3 workouts and stopped eating before feeling stuffed' OR 'Rough week, sat at my desk a lot for school and grabbed sweets for a dopamine boost'"></textarea>
           <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap;">
@@ -760,19 +793,45 @@
     </div>
   </div>
 
-  <!-- Weigh-in Modal -->
+  <!-- Withings Body+ Weigh-in Modal (Screenshot + Manual) -->
   <div class="modal-backdrop" id="weighModal">
     <div class="modal-card">
       <div class="card-header">
-        <h3 style="font-size:16px; font-weight:800;">⚖️ Log Scale Weight</h3>
+        <h3 style="font-size:16px; font-weight:800;">⚖️ Withings Body+ Check-In</h3>
         <button id="btnCloseWeigh" class="btn-sm">✕</button>
       </div>
-      <div>
-        <label class="helper-text">Scale Weight (lb)</label>
-        <input type="number" step="0.1" id="inScaleWeight" placeholder="e.g. 154.2" />
+
+      <div class="withings-dropzone">
+        <div class="card-title" style="color:var(--blue);">📸 Option A: Auto-Read Withings Screenshot</div>
+        <div class="flex-row" style="flex-wrap:wrap;">
+          <input type="file" id="withingsPhotoInput" accept="image/*" style="display:none;" />
+          <button id="btnUploadWithingsPhoto" class="btn-blue grow">🖼️ Upload Withings Screenshot</button>
+        </div>
+        <div class="helper-text" id="withingsScanStatus">
+          Upload a screenshot from your Withings app (or press <span class="mono">Ctrl/Cmd+V</span> while this modal is open) to auto-fill Weight, Body Fat %, and Muscle Mass.
+        </div>
       </div>
+
+      <div style="border-top:1px solid var(--border); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+        <div class="card-title">✏️ Option B: Enter / Review Numbers Manually</div>
+        <div class="row-3">
+          <div>
+            <label class="helper-text">Weight (lb)</label>
+            <input type="number" step="0.1" id="inScaleWeight" placeholder="154.2" />
+          </div>
+          <div>
+            <label class="helper-text">Body Fat (%)</label>
+            <input type="number" step="0.1" id="inBodyFat" placeholder="24.5" />
+          </div>
+          <div>
+            <label class="helper-text">Muscle Mass (lb)</label>
+            <input type="number" step="0.1" id="inMuscleMass" placeholder="110.4" />
+          </div>
+        </div>
+      </div>
+
       <div class="flex-row" style="justify-content:flex-end;">
-        <button id="btnSaveWeigh" class="btn-primary">Save & Sync</button>
+        <button id="btnSaveWeigh" class="btn-primary">Save & Sync to Airtable</button>
       </div>
     </div>
   </div>
@@ -983,6 +1042,8 @@
             items: [],
             scaleWeight: null,
             trendWeight: null,
+            bodyFat: null,
+            muscleMass: null,
             tdee: state.targets.tdee || 2050,
             notes: ''
           };
@@ -1055,13 +1116,19 @@
             : 'Logged via MacroPulse AI';
           const cleanNotes = (day.notes || '')
             .replace(/\n?\[ITEMS_JSON:[\s\S]*?\]\s*$/, '')
+            .replace(/\n?\[BODYCOMP_JSON:[\s\S]*?\]\s*$/, '')
             .split('\n')
             .filter(line => line.startsWith('Weekly Check-In:'))
             .join('\n')
             .trim();
-          const finalNotes = `${cleanNotes ? cleanNotes + '\n' : ''}${humanSummary}\n[ITEMS_JSON:${JSON.stringify(day.items)}]`;
 
-          const fields = {
+          const bodyCompTag = (day.bodyFat || day.muscleMass)
+            ? `\n[BODYCOMP_JSON:${JSON.stringify({ bodyFat: day.bodyFat || null, muscleMass: day.muscleMass || null })}]`
+            : '';
+
+          const finalNotes = `${cleanNotes ? cleanNotes + '\n' : ''}${humanSummary}\n[ITEMS_JSON:${JSON.stringify(day.items)}]${bodyCompTag}`;
+
+          const baseFields = {
             'Date': dateIso,
             'Calories': Math.round(totals.calories),
             'Protein (g)': Math.round(totals.protein),
@@ -1072,13 +1139,21 @@
             'Notes / Biofeedback': finalNotes
           };
           if (typeof day.scaleWeight === 'number' && day.scaleWeight > 0) {
-            fields['Scale Weight'] = day.scaleWeight;
+            baseFields['Scale Weight'] = day.scaleWeight;
           }
           if (typeof day.trendWeight === 'number' && day.trendWeight > 0) {
-            fields['Trend Weight'] = day.trendWeight;
+            baseFields['Trend Weight'] = day.trendWeight;
           }
 
-          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
+          const extendedFields = { ...baseFields };
+          if (typeof day.bodyFat === 'number' && day.bodyFat > 0) {
+            extendedFields['Body Fat (%)'] = day.bodyFat;
+          }
+          if (typeof day.muscleMass === 'number' && day.muscleMass > 0) {
+            extendedFields['Muscle Mass (lb)'] = day.muscleMass;
+          }
+
+          let res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
             method: 'PATCH',
             headers: {
               Authorization: `Bearer ${token}`,
@@ -1087,9 +1162,26 @@
             body: JSON.stringify({
               typecast: true,
               performUpsert: { fieldsToMergeOn: ['Date'] },
-              records: [{ fields }]
+              records: [{ fields: extendedFields }]
             })
           });
+
+          // If user hasn't added Body Fat (%) / Muscle Mass (lb) columns in Airtable yet, retry with baseFields (data is still preserved in BODYCOMP_JSON)
+          if (res.status === 422 && (extendedFields['Body Fat (%)'] !== undefined || extendedFields['Muscle Mass (lb)'] !== undefined)) {
+            res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_DAILY}`, {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                typecast: true,
+                performUpsert: { fieldsToMergeOn: ['Date'] },
+                records: [{ fields: baseFields }]
+              })
+            });
+          }
+
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const upserted = await res.json();
           if (upserted.records?.[0]?.id) day.recordId = upserted.records[0].id;
@@ -1149,6 +1241,12 @@
               try { parsedItems = JSON.parse(match[1]); } catch (_) {}
             }
 
+            let parsedBodyComp = {};
+            const bcMatch = notesRaw.match(/\[BODYCOMP_JSON:(\{[\s\S]*?\})\]/);
+            if (bcMatch) {
+              try { parsedBodyComp = JSON.parse(bcMatch[1]); } catch (_) {}
+            }
+
             if (!parsedItems && ((f['Calories'] || 0) > 0 || (f['Protein (g)'] || 0) > 0)) {
               parsedItems = [{
                 name: notesRaw.split('\n')[0].slice(0, 90) || 'Airtable Logged Day',
@@ -1165,8 +1263,17 @@
             if (Array.isArray(parsedItems)) existing.items = parsedItems;
             if (typeof f['Scale Weight'] === 'number') existing.scaleWeight = f['Scale Weight'];
             if (typeof f['Trend Weight'] === 'number') existing.trendWeight = f['Trend Weight'];
+            if (typeof f['Body Fat (%)'] === 'number') existing.bodyFat = f['Body Fat (%)'];
+            else if (typeof parsedBodyComp.bodyFat === 'number') existing.bodyFat = parsedBodyComp.bodyFat;
+
+            if (typeof f['Muscle Mass (lb)'] === 'number') existing.muscleMass = f['Muscle Mass (lb)'];
+            else if (typeof parsedBodyComp.muscleMass === 'number') existing.muscleMass = parsedBodyComp.muscleMass;
+
             if (typeof f['Estimated Expenditure (TDEE)'] === 'number') existing.tdee = f['Estimated Expenditure (TDEE)'];
-            existing.notes = notesRaw.replace(/\n?\[ITEMS_JSON:[\s\S]*?\]\s*$/, '').trim();
+            existing.notes = notesRaw
+              .replace(/\n?\[ITEMS_JSON:[\s\S]*?\]\s*$/, '')
+              .replace(/\n?\[BODYCOMP_JSON:[\s\S]*?\]\s*$/, '')
+              .trim();
           });
 
           if (mealsRes.ok) {
@@ -1184,7 +1291,7 @@
           persistLocal();
           renderAll();
           setSyncBadge('● Synced', 'emerald');
-          if (!silent) showToast('Synced latest logs & planned meals from Airtable.');
+          if (!silent) showToast('Synced latest logs & body comp from Airtable.');
         } catch (err) {
           setSyncBadge('● Sync Error', 'rose');
           if (!silent) showToast(`Pull failed: ${err.message}`, true);
@@ -1236,6 +1343,48 @@
           }
         }
         throw lastErr || new Error('Gemini parse error');
+      }
+
+      async function parseWithingsScreenshot(file) {
+        if (!file) return;
+        const statusEl = document.getElementById('withingsScanStatus');
+        statusEl.textContent = `⏳ Reading Withings Body+ screenshot "${file.name || 'clipboard image'}"...`;
+
+        try {
+          const { base64, mime } = await fileToBase64(file);
+          const prompt = `Extract body composition measurements from this Withings Health Mate / Withings Body+ scale screenshot.
+Look for:
+1. Weight in pounds (lb)
+2. Body Fat percentage (%)
+3. Muscle Mass in pounds (lb) — if shown as a percentage instead of lb, compute Muscle Mass (lb) = Weight (lb) * (Muscle % / 100) rounded to 1 decimal place.
+
+Return ONLY valid JSON:
+{
+  "weightLb": 154.2,
+  "bodyFatPct": 24.5,
+  "muscleMassLb": 110.4
+}`;
+          const raw = await callGemini({ prompt, imageBase64: base64, imageMime: mime });
+          const parsed = JSON.parse(raw);
+
+          if (typeof parsed.weightLb === 'number' && parsed.weightLb > 0) {
+            document.getElementById('inScaleWeight').value = parsed.weightLb.toFixed(1);
+          }
+          if (typeof parsed.bodyFatPct === 'number' && parsed.bodyFatPct > 0) {
+            document.getElementById('inBodyFat').value = parsed.bodyFatPct.toFixed(1);
+          }
+          if (typeof parsed.muscleMassLb === 'number' && parsed.muscleMassLb > 0) {
+            document.getElementById('inMuscleMass').value = parsed.muscleMassLb.toFixed(1);
+          }
+
+          statusEl.textContent = '✅ Extracted from Withings screenshot! Verify numbers below and tap Save & Sync.';
+          showToast('Withings Body+ metrics extracted!');
+        } catch (err) {
+          statusEl.textContent = `Could not read screenshot: ${err.message}`;
+          showToast(`Withings parse error: ${err.message}`, true);
+        } finally {
+          document.getElementById('withingsPhotoInput').value = '';
+        }
       }
 
       async function logFoodFromInput(imageBase64 = null, imageMime = null) {
@@ -1338,6 +1487,8 @@ Return ONLY valid JSON:
               fiber: tot.fiber,
               scaleWeight: dObj.scaleWeight,
               trendWeight: dObj.trendWeight,
+              bodyFatPct: dObj.bodyFat,
+              muscleMassLb: dObj.muscleMass,
               foods: dObj.items.map(x => x.name).join(', ')
             });
           }
@@ -1352,10 +1503,10 @@ User's current daily targets: ${state.targets.protein}g Protein, ${state.targets
 User's End-of-Week Reflection:
 "${reflection}"
 
-7-Day Logged Nutrition & Weight Data (${loggedDays.length} days logged, avg ${avgP}g protein / ${avgCal} kcal):
+7-Day Logged Nutrition & Withings Body+ Data (${loggedDays.length} days logged, avg ${avgP}g protein / ${avgCal} kcal):
 ${JSON.stringify(last7)}
 
-Give a quick, practical end-of-week review. Address their workouts/walking pad NEAT movement on desk-heavy school days, satiety/fullness cues or dopamine snacking if mentioned, and evaluate whether their macro targets should stay put or adjust based on intake vs. trend weight.
+Give a quick, practical end-of-week review. Address their workouts/walking pad NEAT movement on desk-heavy school days, satiety/fullness cues or dopamine snacking if mentioned, and evaluate body recomposition progress (scale weight, body fat %, and muscle mass trends) to recommend whether macro targets should stay put or adjust.
 
 Return ONLY valid JSON:
 {
@@ -1521,7 +1672,6 @@ Return ONLY valid JSON:
           return;
         }
 
-        // Sort Lunch before Dinner
         const sorted = [...todaysMeals].sort((a, b) => {
           const aIsLunch = (a.mealType || []).some(t => /lunch/i.test(t));
           const bIsLunch = (b.mealType || []).some(t => /lunch/i.test(t));
@@ -1607,6 +1757,8 @@ Return ONLY valid JSON:
         document.getElementById('valScaleWeight').textContent = day.scaleWeight ? day.scaleWeight.toFixed(1) : '—';
         const tr = computeTrendWeight(state.activeDate) || day.trendWeight;
         document.getElementById('valTrendWeight').textContent = tr ? tr.toFixed(1) : '—';
+        document.getElementById('valBodyFat').textContent = day.bodyFat ? day.bodyFat.toFixed(1) : '—';
+        document.getElementById('valMuscleMass').textContent = day.muscleMass ? day.muscleMass.toFixed(1) : '—';
         document.getElementById('valTdee').textContent = (day.tdee || t.tdee || 2050).toLocaleString();
 
         const barsBox = document.getElementById('trendBars');
@@ -1632,7 +1784,7 @@ Return ONLY valid JSON:
               <div class="t-bar" style="height:${Math.max(4, pct)}%; background:${dTot.protein >= t.protein ? 'var(--emerald)' : 'var(--blue)'};"></div>
               <div class="t-day">${lbl}</div>
             `;
-          } else {
+          } else if (state.trendMode === 'weight') {
             const w = dObj.scaleWeight || 0;
             const pct = w ? Math.min(100, Math.max(15, Math.round(((w - 135) / 40) * 100))) : 5;
             col.innerHTML = `
@@ -1640,13 +1792,33 @@ Return ONLY valid JSON:
               <div class="t-bar" style="height:${pct}%; background:var(--purple);"></div>
               <div class="t-day">${lbl}</div>
             `;
+          } else if (state.trendMode === 'bodyfat') {
+            const bf = dObj.bodyFat || 0;
+            const pct = bf ? Math.min(100, Math.max(15, Math.round(((bf - 12) / 28) * 100))) : 5;
+            col.innerHTML = `
+              <div class="t-val">${bf ? bf.toFixed(1) + '%' : '—'}</div>
+              <div class="t-bar" style="height:${pct}%; background:var(--amber);"></div>
+              <div class="t-day">${lbl}</div>
+            `;
+          } else {
+            const mmVal = dObj.muscleMass || 0;
+            const pct = mmVal ? Math.min(100, Math.max(15, Math.round(((mmVal - 85) / 45) * 100))) : 5;
+            col.innerHTML = `
+              <div class="t-val">${mmVal ? mmVal.toFixed(1) : '—'}</div>
+              <div class="t-bar" style="height:${pct}%; background:var(--emerald);"></div>
+              <div class="t-day">${lbl}</div>
+            `;
           }
           barsBox.appendChild(col);
         }
 
-        document.getElementById('trendSubtitle').textContent = state.trendMode === 'macros'
-          ? `Protein (g) vs. ${t.protein}g Target`
-          : '7-Day Scale Weight Trend (lb)';
+        const trendLabels = {
+          macros: `Protein (g) vs. ${t.protein}g Target`,
+          weight: '7-Day Scale Weight Trend (lb)',
+          bodyfat: '7-Day Withings Body Fat (%) Trend',
+          muscle: '7-Day Withings Muscle Mass (lb) Trend'
+        };
+        document.getElementById('trendSubtitle').textContent = trendLabels[state.trendMode];
 
         document.getElementById('weeklyStatsPreview').textContent = loggedCnt
           ? `7-day avg (${loggedCnt}d): ${Math.round(sumP / loggedCnt)}g Protein • ${Math.round(sumCal / loggedCnt)} kcal`
@@ -1720,6 +1892,15 @@ Return ONLY valid JSON:
         }
       }
 
+      function setTrendTab(mode) {
+        state.trendMode = mode;
+        document.getElementById('trendTabMacros').classList.toggle('active', mode === 'macros');
+        document.getElementById('trendTabWeight').classList.toggle('active', mode === 'weight');
+        document.getElementById('trendTabBodyFat').classList.toggle('active', mode === 'bodyfat');
+        document.getElementById('trendTabMuscle').classList.toggle('active', mode === 'muscle');
+        renderAll();
+      }
+
       function init() {
         document.getElementById('activeModelPill').textContent = state.geminiModel;
         syncPlannerNavLinks();
@@ -1741,18 +1922,10 @@ Return ONLY valid JSON:
           if (document.visibilityState === 'visible') pullFromAirtable(true);
         });
 
-        document.getElementById('trendTabMacros').onclick = () => {
-          state.trendMode = 'macros';
-          document.getElementById('trendTabMacros').classList.add('active');
-          document.getElementById('trendTabWeight').classList.remove('active');
-          renderAll();
-        };
-        document.getElementById('trendTabWeight').onclick = () => {
-          state.trendMode = 'weight';
-          document.getElementById('trendTabWeight').classList.add('active');
-          document.getElementById('trendTabMacros').classList.remove('active');
-          renderAll();
-        };
+        document.getElementById('trendTabMacros').onclick = () => setTrendTab('macros');
+        document.getElementById('trendTabWeight').onclick = () => setTrendTab('weight');
+        document.getElementById('trendTabBodyFat').onclick = () => setTrendTab('bodyfat');
+        document.getElementById('trendTabMuscle').onclick = () => setTrendTab('muscle');
 
         document.getElementById('btnLogFood').onclick = () => logFoodFromInput();
         document.getElementById('btnSnapFood').onclick = () => document.getElementById('cameraInput').click();
@@ -1777,8 +1950,12 @@ Return ONLY valid JSON:
             if (it.type && it.type.startsWith('image/')) {
               const f = it.getAsFile();
               if (f) {
-                const { base64, mime } = await fileToBase64(f);
-                await logFoodFromInput(base64, mime);
+                if (document.getElementById('weighModal').classList.contains('open')) {
+                  await parseWithingsScreenshot(f);
+                } else {
+                  const { base64, mime } = await fileToBase64(f);
+                  await logFoodFromInput(base64, mime);
+                }
               }
               break;
             }
@@ -1845,18 +2022,39 @@ Return ONLY valid JSON:
         };
 
         document.getElementById('btnWeighIn').onclick = () => {
-          document.getElementById('inScaleWeight').value = getDayObj(state.activeDate).scaleWeight || '';
+          const day = getDayObj(state.activeDate);
+          document.getElementById('inScaleWeight').value = day.scaleWeight || '';
+          document.getElementById('inBodyFat').value = day.bodyFat || '';
+          document.getElementById('inMuscleMass').value = day.muscleMass || '';
+          document.getElementById('withingsScanStatus').textContent = 'Upload a screenshot from your Withings app (or press Ctrl/Cmd+V while this modal is open) to auto-fill Weight, Body Fat %, and Muscle Mass.';
           document.getElementById('weighModal').classList.add('open');
+        };
+        document.getElementById('btnUploadWithingsPhoto').onclick = () => {
+          document.getElementById('withingsPhotoInput').click();
+        };
+        document.getElementById('withingsPhotoInput').onchange = (e) => {
+          parseWithingsScreenshot(e.target.files?.[0]);
         };
         document.getElementById('btnCloseWeigh').onclick = () => document.getElementById('weighModal').classList.remove('open');
         document.getElementById('btnSaveWeigh').onclick = async () => {
           const w = parseFloat(document.getElementById('inScaleWeight').value);
-          if (w > 0) {
-            getDayObj(state.activeDate).scaleWeight = w;
-            document.getElementById('weighModal').classList.remove('open');
-            await saveAndSync(state.activeDate);
-            showToast(`Logged ${w.toFixed(1)} lb!`);
+          const bf = parseFloat(document.getElementById('inBodyFat').value);
+          const mm = parseFloat(document.getElementById('inMuscleMass').value);
+
+          const day = getDayObj(state.activeDate);
+          let updated = false;
+          if (w > 0) { day.scaleWeight = Math.round(w * 10) / 10; updated = true; }
+          if (bf > 0) { day.bodyFat = Math.round(bf * 10) / 10; updated = true; }
+          if (mm > 0) { day.muscleMass = Math.round(mm * 10) / 10; updated = true; }
+
+          if (!updated) {
+            showToast('Enter at least one measurement or upload a Withings screenshot.', true);
+            return;
           }
+
+          document.getElementById('weighModal').classList.remove('open');
+          await saveAndSync(state.activeDate);
+          showToast('Saved Withings Body+ metrics & synced!');
         };
 
         document.getElementById('btnCloseEditItem').onclick = () => document.getElementById('editItemModal').classList.remove('open');
