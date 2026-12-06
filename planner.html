@@ -946,7 +946,7 @@
       };
 
       function getTrackerUrlWithKeys() {
-        const latest = discoverCredentials();
+        const latest = discoverCredentialsFromStorage();
         const at = cleanToken(state.airtablePat || latest.foundPat);
         const gk = cleanToken(state.geminiKey || latest.foundGemini);
         const gm = sanitizeModelName(state.geminiModel || latest.foundModel);
