@@ -737,7 +737,6 @@
           .trim();
       }
 
-      // Scan all localStorage keys (including index.html's JSON config blobs) for credentials
       function discoverCredentialsFromStorage() {
         let foundPat = '';
         let foundGemini = '';
@@ -755,6 +754,31 @@
           const v = (localStorage.getItem(k) || '').trim();
           if (v) { foundModel = v; break; }
         }
+
+        // Scan both localStorage and sessionStorage for any pat... or AIza... string
+        [localStorage, sessionStorage].forEach(store => {
+          try {
+            for (let i = 0; i < store.length; i++) {
+              const key = store.key(i);
+              const raw = store.getItem(key) || '';
+              if (!raw) continue;
+              if (!foundPat) {
+                const patMatch = raw.match(/pat[A-Za-z0-9._-]{25,}/);
+                if (patMatch) foundPat = patMatch[0];
+              }
+              if (!foundGemini) {
+                const gemMatch = raw.match(/AIza[A-Za-z0-9_-]{25,}/);
+                if (gemMatch) foundGemini = gemMatch[0];
+              }
+            }
+          } catch (_) {}
+        });
+
+        if (foundPat) setSharedValue(LS_KEYS.airtablePat, foundPat);
+        if (foundGemini) setSharedValue(LS_KEYS.geminiKey, foundGemini);
+
+        return { foundPat, foundGemini, foundModel };
+      }
 
         // Deep scan EVERY localStorage value (handles quoted strings, JSON objects, any key name)
         for (let i = 0; i < localStorage.length; i++) {
@@ -2013,12 +2037,14 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           document.getElementById('cfgGeminiKey').value = state.geminiKey;
           document.getElementById('cfgGeminiModel').value = state.geminiModel;
           document.getElementById('cfgAirtablePat').value = state.airtablePat;
-          const diag = state.airtablePat
-            ? `Detected Airtable PAT: ${state.airtablePat.slice(0, 7)}... (${state.airtablePat.length} chars)`
-            : 'No Airtable PAT saved in this browser yet.';
+          const diag = [
+            state.airtablePat ? `✅ Airtable PAT: ${state.airtablePat.slice(0, 7)}...` : '❌ Airtable PAT: Missing',
+            state.geminiKey ? `✅ Gemini Key: ${state.geminiKey.slice(0, 8)}...` : '❌ Gemini Key: Missing'
+          ].join(' | ');
           document.getElementById('keyDiagnosticText').textContent = diag;
           document.getElementById('settingsModal').classList.add('open');
         };
+
         document.getElementById('btnCloseSettings').onclick = () => {
           document.getElementById('settingsModal').classList.remove('open');
         };
