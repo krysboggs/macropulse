@@ -1498,7 +1498,7 @@
         const gKey = cleanToken(state.geminiKey);
         if (!gKey) throw new Error('Add your Gemini API Key in ⚙️ Keys first.');
         const candidates = [
-          sanitizeModel(state.geminiModel),
+          sanitizeModelName(state.geminiModel),
           'gemini-3.5-flash-lite',
           'gemini-4-hydrogen'
         ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
