@@ -447,6 +447,35 @@
     .log-macros { font-size: 11px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace; margin-top: 2px; }
     .log-actions { display: flex; gap: 5px; flex-shrink: 0; }
 
+    .portion-scaler-box {
+      background: var(--surface-2);
+      border: 1px solid rgba(56,189,248,0.3);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .scale-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .scale-pill {
+      padding: 4px 8px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      border-radius: 7px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .scale-pill.active, .scale-pill:hover {
+      background: var(--blue-dim);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
     .coach-box {
       background: var(--surface-2);
       border: 1px solid rgba(167,139,250,0.35);
@@ -613,7 +642,7 @@
           <div class="brand-title">
             MacroPulse
             <span class="badge badge-emerald">Recomp</span>
-            <span class="badge badge-blue mono">v3.4</span>
+            <span class="badge badge-blue mono">v3.5</span>
           </div>
           <div class="helper-text" id="dayHeaderSubtitle">Today</div>
         </div>
@@ -1023,25 +1052,56 @@
     </div>
   </div>
 
-  <!-- Edit Item Modal -->
+  <!-- Edit Item Modal (with Smart Portion Multiplier & Auto-Scaling Macros) -->
   <div class="modal-backdrop" id="editItemModal">
     <div class="modal-card">
       <div class="card-header">
         <h3 style="font-size:16px; font-weight:800;">✏️ Edit Food Entry</h3>
         <button id="btnCloseEditItem" class="btn-sm">✕</button>
       </div>
-      <div><label class="helper-text">Food Name</label><input type="text" id="editItemName" /></div>
+
+      <div>
+        <label class="helper-text">Food Name</label>
+        <input type="text" id="editItemName" />
+      </div>
+
+      <div class="portion-scaler-box">
+        <div class="card-header">
+          <span class="card-title" style="color:var(--blue);">⚖️ Smart Portion &amp; Auto-Macro Scaler</span>
+          <span class="badge badge-blue mono" id="editScaleRatioBadge">1.0×</span>
+        </div>
+        <div class="flex-row" style="justify-content:space-between; flex-wrap:wrap;">
+          <div class="scale-pills" id="editScalePresets">
+            <button type="button" class="scale-pill" data-mult="0.5">0.5×</button>
+            <button type="button" class="scale-pill" data-mult="0.75">0.75×</button>
+            <button type="button" class="scale-pill active" data-mult="1">1×</button>
+            <button type="button" class="scale-pill" data-mult="1.25">1.25×</button>
+            <button type="button" class="scale-pill" data-mult="1.5">1.5×</button>
+            <button type="button" class="scale-pill" data-mult="2">2×</button>
+          </div>
+          <div style="width:76px;">
+            <input type="number" step="0.05" min="0.05" id="editItemMultiplier" value="1" title="Custom portion multiplier" style="padding:4px 7px; font-size:12px;" />
+          </div>
+        </div>
+        <label class="helper-text" style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+          <input type="checkbox" id="chkAutoScaleMacros" checked style="width:auto;" />
+          Auto-scale remaining macros when any single macro is edited
+        </label>
+      </div>
+
       <div class="row-2">
         <div><label class="helper-text">Meal Group</label><input type="text" id="editItemMealGroup" placeholder="e.g. ☀️ Lunch" /></div>
         <div><label class="helper-text">Time Eaten</label><input type="time" id="editItemMealTime" /></div>
       </div>
+
       <div class="row-2">
-        <div><label class="helper-text">Protein (g)</label><input type="number" id="editItemProtein" /></div>
-        <div><label class="helper-text">Calories (kcal)</label><input type="number" id="editItemCalories" /></div>
-        <div><label class="helper-text">Carbs (g)</label><input type="number" id="editItemCarbs" /></div>
-        <div><label class="helper-text">Fat (g)</label><input type="number" id="editItemFat" /></div>
-        <div><label class="helper-text">Fiber (g)</label><input type="number" id="editItemFiber" /></div>
+        <div><label class="helper-text">Protein (g)</label><input type="number" step="0.1" id="editItemProtein" data-macro="protein" /></div>
+        <div><label class="helper-text">Calories (kcal)</label><input type="number" step="1" id="editItemCalories" data-macro="calories" /></div>
+        <div><label class="helper-text">Carbs (g)</label><input type="number" step="0.1" id="editItemCarbs" data-macro="carbs" /></div>
+        <div><label class="helper-text">Fat (g)</label><input type="number" step="0.1" id="editItemFat" data-macro="fat" /></div>
+        <div><label class="helper-text">Fiber (g)</label><input type="number" step="0.1" id="editItemFiber" data-macro="fiber" /></div>
       </div>
+
       <div class="flex-row" style="justify-content:flex-end;">
         <button id="btnSaveEditItem" class="btn-primary">Save Changes</button>
       </div>
@@ -1234,6 +1294,7 @@
         plannedMeals: [],
         trendMode: 'macros',
         editingIdx: -1,
+        editBaseItem: null,
         editingMealGroupKey: null,
         copyingGroupObj: null,
         collapsedGroups: new Set(),
@@ -1346,6 +1407,33 @@
           const ob = defaultOrder[b.name] || 9;
           return oa - ob;
         });
+      }
+
+      function applyPortionScale(ratio, updateNameTag = true) {
+        if (!state.editBaseItem || !(ratio > 0)) return;
+        const base = state.editBaseItem;
+        const cleanRatio = Math.round(ratio * 100) / 100;
+
+        document.getElementById('editItemProtein').value = Math.round(base.protein * cleanRatio);
+        document.getElementById('editItemCalories').value = Math.round(base.calories * cleanRatio);
+        document.getElementById('editItemCarbs').value = Math.round(base.carbs * cleanRatio);
+        document.getElementById('editItemFat').value = Math.round(base.fat * cleanRatio);
+        document.getElementById('editItemFiber').value = Math.round(base.fiber * cleanRatio);
+
+        document.getElementById('editItemMultiplier').value = cleanRatio;
+        document.getElementById('editScaleRatioBadge').textContent = `${cleanRatio}×`;
+
+        document.querySelectorAll('#editScalePresets .scale-pill').forEach(btn => {
+          const m = parseFloat(btn.dataset.mult);
+          btn.classList.toggle('active', Math.abs(m - cleanRatio) < 0.01);
+        });
+
+        if (updateNameTag) {
+          const baseCleanName = base.name.replace(/\s*\(\d+(?:\.\d+)?x\)\s*$/i, '').trim();
+          document.getElementById('editItemName').value = Math.abs(cleanRatio - 1) < 0.01
+            ? baseCleanName
+            : `${baseCleanName} (${cleanRatio}x)`;
+        }
       }
 
       function getAllSavedCheckIns() {
@@ -2177,6 +2265,14 @@ Return ONLY valid JSON:
             ed.textContent = 'Edit';
             ed.onclick = () => {
               state.editingIdx = idx;
+              state.editBaseItem = {
+                name: it.name,
+                protein: Number(it.protein) || 0,
+                calories: Number(it.calories) || 0,
+                carbs: Number(it.carbs) || 0,
+                fat: Number(it.fat) || 0,
+                fiber: Number(it.fiber) || 0
+              };
               document.getElementById('editItemName').value = it.name;
               document.getElementById('editItemMealGroup').value = it.mealGroup || grp.name;
               document.getElementById('editItemMealTime').value = it.mealTime || grp.time || currentTimeHHMM();
@@ -2185,6 +2281,11 @@ Return ONLY valid JSON:
               document.getElementById('editItemCarbs').value = it.carbs;
               document.getElementById('editItemFat').value = it.fat;
               document.getElementById('editItemFiber').value = it.fiber;
+              document.getElementById('editItemMultiplier').value = 1;
+              document.getElementById('editScaleRatioBadge').textContent = '1.0×';
+              document.querySelectorAll('#editScalePresets .scale-pill').forEach(btn => {
+                btn.classList.toggle('active', parseFloat(btn.dataset.mult) === 1);
+              });
               document.getElementById('editItemModal').classList.add('open');
             };
 
@@ -2585,6 +2686,50 @@ Return ONLY valid JSON:
           showToast(`Updated meal to ${finalName}${newTime ? ` (${formatTime12h(newTime)})` : ''}!`);
         };
 
+        document.querySelectorAll('#editScalePresets .scale-pill').forEach(btn => {
+          btn.onclick = () => {
+            const mult = parseFloat(btn.dataset.mult);
+            if (mult > 0) applyPortionScale(mult, true);
+          };
+        });
+
+        document.getElementById('editItemMultiplier').oninput = (e) => {
+          const mult = parseFloat(e.target.value);
+          if (mult > 0) applyPortionScale(mult, true);
+        };
+
+        ['editItemProtein', 'editItemCalories', 'editItemCarbs', 'editItemFat', 'editItemFiber'].forEach(id => {
+          document.getElementById(id).oninput = (e) => {
+            if (!document.getElementById('chkAutoScaleMacros').checked) return;
+            if (!state.editBaseItem) return;
+            const macroKey = e.target.dataset.macro;
+            const baseVal = Number(state.editBaseItem[macroKey]) || 0;
+            const newVal = parseFloat(e.target.value);
+            if (!(baseVal > 0) || !(newVal >= 0)) return;
+
+            const ratio = newVal / baseVal;
+            const cleanRatio = Math.round(ratio * 100) / 100;
+            const map = {
+              protein: 'editItemProtein',
+              calories: 'editItemCalories',
+              carbs: 'editItemCarbs',
+              fat: 'editItemFat',
+              fiber: 'editItemFiber'
+            };
+
+            Object.entries(map).forEach(([k, inputId]) => {
+              if (k === macroKey) return;
+              document.getElementById(inputId).value = Math.round((Number(state.editBaseItem[k]) || 0) * ratio);
+            });
+
+            document.getElementById('editItemMultiplier').value = cleanRatio;
+            document.getElementById('editScaleRatioBadge').textContent = `${cleanRatio}×`;
+            document.querySelectorAll('#editScalePresets .scale-pill').forEach(btn => {
+              btn.classList.toggle('active', Math.abs(parseFloat(btn.dataset.mult) - cleanRatio) < 0.01);
+            });
+          };
+        });
+
         document.getElementById('btnCloseEditItem').onclick = () => document.getElementById('editItemModal').classList.remove('open');
         document.getElementById('btnSaveEditItem').onclick = async () => {
           const day = getDayObj(state.activeDate);
@@ -2593,14 +2738,15 @@ Return ONLY valid JSON:
               name: document.getElementById('editItemName').value.trim() || 'Food Item',
               mealGroup: document.getElementById('editItemMealGroup').value.trim() || '📝 Unassigned Meal',
               mealTime: document.getElementById('editItemMealTime').value.trim(),
-              protein: Number(document.getElementById('editItemProtein').value) || 0,
-              calories: Number(document.getElementById('editItemCalories').value) || 0,
-              carbs: Number(document.getElementById('editItemCarbs').value) || 0,
-              fat: Number(document.getElementById('editItemFat').value) || 0,
-              fiber: Number(document.getElementById('editItemFiber').value) || 0
+              protein: Math.round(Number(document.getElementById('editItemProtein').value) || 0),
+              calories: Math.round(Number(document.getElementById('editItemCalories').value) || 0),
+              carbs: Math.round(Number(document.getElementById('editItemCarbs').value) || 0),
+              fat: Math.round(Number(document.getElementById('editItemFat').value) || 0),
+              fiber: Math.round(Number(document.getElementById('editItemFiber').value) || 0)
             };
             document.getElementById('editItemModal').classList.remove('open');
             await saveAndSync(state.activeDate);
+            showToast('Updated food entry!');
           }
         };
 
