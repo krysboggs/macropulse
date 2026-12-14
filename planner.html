@@ -730,11 +730,16 @@
         <!-- 6. Live Airtable Pantry Snapshot -->
         <section class="card">
           <div class="card-header">
-            <div class="card-title">🥫 Live Airtable Pantry Inventory (<span id="pantryTotalCount">0</span>)</div>
-            <input type="text" id="pantrySearchInput" placeholder="Filter pantry..." style="width:180px; padding:5px 9px; font-size:12px;" />
+            <div class="card-title">🥫 Live Pantry Inventory (<span id="pantryTotalCount">0</span>)</div>
+              <div class="flex-row" style="gap:6px;">
+                <select id="pantrySortSelect" style="width:auto; padding:5px 9px; font-size:12px;" title="Sort pantry">
+                  <option value="expiry">⏳ Expiring Soonest</option>
+                  <option value="name">🔤 A–Z</option>
+                  <option value="category">📦 Category</option>
+                </select>
+              <input type="text" id="pantrySearchInput" placeholder="Filter pantry..." style="width:160px; padding:5px 9px; font-size:12px;" />
+            </div>
           </div>
-          <div class="helper-text">Tap status to toggle <strong>In Stock / Out of Stock</strong>, or <strong>×</strong> to delete from Airtable.</div>
-          <div class="pantry-scroll" id="pantryList"></div>
         </section>
       </div>
     </div>
@@ -1746,53 +1751,81 @@
 
       function renderPantry() {
         const q = (document.getElementById('pantrySearchInput').value || '').trim().toLowerCase();
+        const sortBy = document.getElementById('pantrySortSelect')?.value || 'expiry';
+        const today = localIsoDate();
+        const soonCutoff = addDays(today, 5);
+
         const inStock = state.pantry.filter(p => !/out/i.test(p.status || ''));
         document.getElementById('pantryCountBadge').textContent = `${inStock.length} In Stock`;
         document.getElementById('pantryTotalCount').textContent = state.pantry.length;
-
-        const filtered = state.pantry.filter(p => {
-          if (!q) return true;
-          return `${p.name} ${p.category} ${p.notes}`.toLowerCase().includes(q);
-        });
-
+      
+        const filtered = state.pantry
+          .filter(p => {
+            if (!q) return true;
+            return `${p.name} ${p.category} ${p.notes}`.toLowerCase().includes(q);
+          })
+          .sort((a, b) => {
+            // Keep In Stock items above Out of Stock items
+            const aOut = /out/i.test(a.status || '') ? 1 : 0;
+            const bOut = /out/i.test(b.status || '') ? 1 : 0;
+            if (aOut !== bOut) return aOut - bOut;
+      
+            if (sortBy === 'expiry') {
+              const aExp = a.expiry || '9999-12-31';
+              const bExp = b.expiry || '9999-12-31';
+              if (aExp !== bExp) return aExp.localeCompare(bExp);
+            } else if (sortBy === 'category') {
+              const catCmp = (a.category || '').localeCompare(b.category || '');
+              if (catCmp !== 0) return catCmp;
+            }
+            return (a.name || '').localeCompare(b.name || '');
+          });
+      
         const list = document.getElementById('pantryList');
         list.innerHTML = '';
         if (filtered.length === 0) {
           list.innerHTML = '<div class="helper-text" style="padding:8px;">No pantry items match.</div>';
           return;
         }
+      
         filtered.forEach(item => {
           const isOut = /out/i.test(item.status || '');
+          const isExpired = !isOut && item.expiry && item.expiry < today;
+          const isExpiringSoon = !isOut && item.expiry && item.expiry >= today && item.expiry <= soonCutoff;
+      
           const row = document.createElement('div');
           row.className = 'pantry-row' + (isOut ? ' out-of-stock' : '');
-
+          if (isExpired) row.style.borderColor = 'rgba(244, 63, 94, 0.55)';
+          else if (isExpiringSoon) row.style.borderColor = 'rgba(245, 158, 11, 0.55)';
+      
+          const expLabel = item.expiry
+            ? ` • <span style="color:${isExpired ? 'var(--rose)' : isExpiringSoon ? 'var(--amber)' : 'inherit'}; font-weight:${isExpired || isExpiringSoon ? '700' : '400'};">${isExpired ? 'Expired' : 'Exp'} ${escapeHtml(item.expiry)}</span>`
+            : '';
+      
           const info = document.createElement('div');
           info.className = 'grow';
           info.innerHTML = `
             <strong>${escapeHtml(item.name)}</strong>
-            <span class="helper-text"> • ${escapeHtml(item.category)}${item.expiry ? ` • Exp ${escapeHtml(item.expiry)}` : ''}</span>
+            <span class="helper-text"> • ${escapeHtml(item.category)}${expLabel}</span>
           `;
-
+      
           const actions = document.createElement('div');
           actions.className = 'flex-row';
           actions.style.gap = '6px';
-
+      
           const statusBtn = document.createElement('button');
           statusBtn.className = `btn-sm ${isOut ? 'btn-amber' : 'badge-emerald'}`;
           statusBtn.style.fontWeight = '700';
           statusBtn.textContent = isOut ? 'Out of Stock' : 'In Stock';
-          statusBtn.title = isOut ? 'Click to mark In Stock' : 'Click to mark Used / Out of Stock';
           statusBtn.onclick = () => togglePantryItemStatus(item, statusBtn);
-
+      
           const delBtn = document.createElement('button');
           delBtn.className = 'btn-sm btn-danger';
           delBtn.textContent = '×';
-          delBtn.title = 'Delete item from Airtable Pantry';
           delBtn.onclick = () => deletePantryItem(item, delBtn);
-
+      
           actions.appendChild(statusBtn);
           actions.appendChild(delBtn);
-
           row.appendChild(info);
           row.appendChild(actions);
           list.appendChild(row);
@@ -2635,6 +2668,7 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         };
 
         document.getElementById('pantrySearchInput').oninput = renderPantry;
+        document.getElementById('pantrySortSelect').onchange = renderPantry;
       }
 
       initEvents();
