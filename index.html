@@ -1561,7 +1561,6 @@
 
           state.dirtyDates.delete(dateIso);
           persistLocal();
-          await pullFromAirtable(true);
           setSyncBadge('● Synced', 'emerald');
         } catch (err) {
           state.dirtyDates.delete(dateIso);
@@ -2474,9 +2473,9 @@ Return ONLY valid JSON:
         document.getElementById('btnPushNow').onclick = () => saveAndSync(state.activeDate);
         document.getElementById('btnPullNow').onclick = () => pullFromAirtable(false);
 
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') pullFromAirtable(true);
-        });
+        // document.addEventListener('visibilitychange', () => {
+        //   if (document.visibilityState === 'visible') pullFromAirtable(true);
+        // });
 
         document.getElementById('trendTabMacros').onclick = () => setTrendTab('macros');
         document.getElementById('trendTabWeight').onclick = () => setTrendTab('weight');
