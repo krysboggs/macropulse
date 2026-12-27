@@ -2581,7 +2581,7 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
       initEvents();
       loadCachedData();
       renderAll();
-      syncFromAirtable(true);
+      window.addEventListener('mp:auth-ready', () => syncFromAirtable(true));
     })();
   </script>
 </body>
