@@ -721,13 +721,14 @@
               <input type="date" id="assignDateInput" style="width:auto;" />
               <button id="btnAssignRecipe" class="btn-primary">+ Schedule</button>
               <button id="btnViewSelectedRecipe" class="btn-sm">👁️ View</button>
+              <button id="btnDeleteSelectedRecipe" class="btn-sm btn-danger">🗑️ Delete</button>
             </div>
           </div>
 
           <div class="week-grid" id="weekGrid"></div>
         </section>
 
-        <!-- 6. Live Airtable Pantry Snapshot -->
+        <!-- 6. Live Pantry Snapshot -->
         <section class="card">
           <div class="card-header">
             <div class="card-title">🥫 Live Pantry Inventory (<span id="pantryTotalCount">0</span>)</div>
@@ -1310,6 +1311,12 @@ async function updateMealSchedule(recordId, newDate, slotType = null) {
     body: JSON.stringify(body)
   });
 }
+      
+async function deleteMealRecord(recordId) {
+  return sbFetch(`planned_meals?id=eq.${encodeURIComponent(recordId)}`, {
+    method: 'DELETE'
+  });
+}      
 
 async function upsertPantryItemsList(itemsArray) {
   let updatedCount = 0;
@@ -2549,6 +2556,20 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           const recId = document.getElementById('vaultRecipeSelect').value;
           const meal = state.meals.find(m => m.id === recId);
           if (meal) openRecipeModal(meal, document.getElementById('assignMealSlotSelect').value || 'Dinner');
+        };
+
+        document.getElementById('btnDeleteSelectedRecipe').onclick = async () => {
+          const recId = document.getElementById('vaultRecipeSelect').value;
+          const meal = state.meals.find(m => m.id === recId);
+          if (!meal) { showToast('Select a recipe first.', true); return; }
+          if (!confirm(`Permanently delete "${meal.name}" from your Vault?`)) return;
+          try {
+            await deleteMealRecord(meal.id);
+            await syncFromAirtable(true);
+            showToast(`Deleted "${meal.name}" from Vault.`);
+          } catch (e) {
+            showToast(e.message, true);
+          }
         };
 
         document.getElementById('btnCloseRecipeModal').onclick = () => {
