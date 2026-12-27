@@ -797,6 +797,9 @@
     (function () {
       'use strict';
 
+      const SUPABASE_URL = 'https://ymudypmriksfsbugiewn.supabase.co';
+      const SUPABASE_KEY = 'sb_publishable_0CQjnKtCzGwbaTrhUZiFKg_I33svoZr';
+      const SUPABASE_USER_ID = '9d470726-dae5-44c7-95c4-cb517ddc7025';
       const AIRTABLE_BASE = 'appBAmHaLCTrL32zH';
       const TABLE_MEALS = 'tblloeN2TQ2f1AwsG';
       const TABLE_PANTRY = 'tblnmzmVoMPd86lCg';
@@ -1202,305 +1205,187 @@
           .replace(/"/g, '&quot;');
       }
 
-      async function airtableFetchAll(tableId) {
-        const token = cleanToken(state.airtablePat);
-        if (!token) throw new Error('Missing Airtable PAT');
-        let records = [];
-        let offset = '';
-        do {
-          const url = `https://api.airtable.com/v0/${AIRTABLE_BASE}/${tableId}?pageSize=100${offset ? `&offset=${encodeURIComponent(offset)}` : ''}`;
-          const res = await fetch(url, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (!res.ok) {
-            let detail = '';
-            try {
-              const j = await res.json();
-              detail = j?.error?.message || j?.error?.type || '';
-            } catch (_) {}
-            throw new Error(`HTTP ${res.status}${detail ? ` (${detail})` : ''}`);
-          }
-          const data = await res.json();
-          records = records.concat(data.records || []);
-          offset = data.offset || '';
-        } while (offset);
-        return records;
-      }
+      async function sbFetch(path, options = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation',
+      ...(options.headers || {})
+    }
+  });
+  if (!res.ok) throw new Error(`Supabase HTTP ${res.status}: ${await res.text()}`);
+  return res.status === 204 ? null : res.json();
+}
 
-      async function syncFromAirtable(silent = false) {
-        const token = cleanToken(state.airtablePat);
-        if (!token || !token.startsWith('pat')) {
-          updateSyncBadge('● Add PAT in Keys', 'amber');
-          loadCachedData();
-          renderAll();
-          if (!silent) showToast('Tap ⚙️ Keys and paste your Airtable PAT (starts with pat...).', true);
-          return;
-        }
-        try {
-          updateSyncBadge('● Syncing...', 'blue');
-          const [mealRecs, pantryRecs] = await Promise.all([
-            airtableFetchAll(TABLE_MEALS),
-            airtableFetchAll(TABLE_PANTRY)
-          ]);
+async function syncFromAirtable(silent = false) {
+  try {
+    updateSyncBadge('● Syncing...', 'blue');
+    const [mealRecs, pantryRecs] = await Promise.all([
+      sbFetch(`planned_meals?user_id=eq.${SUPABASE_USER_ID}&order=plan_date.desc&limit=500`),
+      sbFetch(`pantry_items?user_id=eq.${SUPABASE_USER_ID}&order=name.asc&limit=500`)
+    ]);
+    state.meals = (mealRecs || []).map(r => ({
+      id: r.id,
+      name: r.title || 'Untitled Meal',
+      datePlanned: r.plan_date || '',
+      sourceUrl: r.source_url || '',
+      recipe: r.ingredients || '',
+      mealType: r.meal_slot ? [r.meal_slot] : ['Dinner'],
+      notes: r.protein ? `Protein: ${r.protein}g` : ''
+    }));
+    state.pantry = (pantryRecs || []).map(r => ({
+      id: r.id,
+      name: r.name || '',
+      category: r.category || 'Pantry staple',
+      expiry: r.expiry || '',
+      lastUpdated: '',
+      notes: r.notes || '',
+      status: r.status || 'In Stock'
+    })).filter(p => p.name);
+    localStorage.setItem(LS_KEYS.cachedMeals, JSON.stringify(state.meals));
+    localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
+    loadDomains();
+    renderAll();
+    updateSyncBadge('● Synced', 'emerald');
+    if (!silent) showToast(`Synced ${state.meals.length} recipes & ${state.pantry.length} pantry items from Supabase.`);
+  } catch (err) {
+    console.error(err);
+    updateSyncBadge('● Sync Error', 'rose');
+    loadCachedData();
+    renderAll();
+    showToast(`Supabase sync error: ${err.message}`, true);
+  }
+}
 
-          state.meals = mealRecs.map(r => {
-            const f = r.fields || {};
-            return {
-              id: r.id,
-              name: f['Name'] || 'Untitled Meal',
-              datePlanned: f['Date Planned'] || '',
-              sourceUrl: f['Source URL'] || '',
-              recipe: f['Recipe'] || '',
-              mealType: Array.isArray(f['Meal Type']) ? f['Meal Type'] : (f['Meal Type'] ? [f['Meal Type']] : ['Dinner']),
-              notes: f['Meal Notes'] || ''
-            };
-          });
+function loadCachedData() {
+  try {
+    state.meals = JSON.parse(localStorage.getItem(LS_KEYS.cachedMeals) || '[]');
+    state.pantry = JSON.parse(localStorage.getItem(LS_KEYS.cachedPantry) || '[]');
+  } catch (_) {}
+  loadDomains();
+}
 
-          state.pantry = pantryRecs.map(r => {
-            const f = r.fields || {};
-            return {
-              id: r.id,
-              name: f['Name'] || '',
-              category: f['Category'] || 'Pantry staple',
-              expiry: f['Expiry'] || '',
-              lastUpdated: f['Last Updated'] || '',
-              notes: f['Notes'] || '',
-              status: f['Status'] || 'In Stock'
-            };
-          }).filter(p => p.name);
+async function createMealRecord(payload) {
+  const pMatch = `${payload.name || ''} ${payload.recipe || ''} ${payload.notes || ''}`.match(/(\d{1,3})\s*g\s*(?:protein|p\b)/i);
+  const body = {
+    user_id: SUPABASE_USER_ID,
+    title: payload.name || 'Untitled Meal',
+    meal_slot: (payload.mealType && payload.mealType[0]) || 'Dinner',
+    plan_date: payload.datePlanned || null,
+    source_url: payload.sourceUrl || '',
+    ingredients: payload.recipe || '',
+    protein: pMatch ? parseInt(pMatch[1], 10) : 0
+  };
+  return sbFetch('planned_meals', { method: 'POST', body: JSON.stringify(body) });
+}
 
-          localStorage.setItem(LS_KEYS.cachedMeals, JSON.stringify(state.meals));
-          localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
+async function updateMealSchedule(recordId, newDate, slotType = null) {
+  const body = { plan_date: newDate || null };
+  if (slotType) body.meal_slot = slotType;
+  return sbFetch(`planned_meals?id=eq.${encodeURIComponent(recordId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(body)
+  });
+}
 
-          loadDomains();
-          renderAll();
-          updateSyncBadge('● Synced', 'emerald');
-          if (!silent) showToast(`Synced ${state.meals.length} recipes & ${state.pantry.length} pantry items.`);
-        } catch (err) {
-          console.error(err);
-          updateSyncBadge('● Auth / Sync Error', 'rose');
-          loadCachedData();
-          renderAll();
-          showToast(`Airtable sync error: ${err.message}`, true);
-        }
-      }
+async function upsertPantryItemsList(itemsArray) {
+  let updatedCount = 0;
+  let createdCount = 0;
+  for (const item of itemsArray) {
+    const cleanName = (item.name || '').trim();
+    if (!cleanName) continue;
+    const norm = cleanName.toLowerCase();
+    const match = state.pantry.find(p => {
+      const pn = p.name.toLowerCase();
+      return pn === norm || (norm.length >= 5 && (pn.includes(norm) || norm.includes(pn)));
+    });
+    if (match) {
+      const body = { status: 'In Stock', ...(item.expiry ? { expiry: item.expiry } : {}) };
+      await sbFetch(`pantry_items?id=eq.${encodeURIComponent(match.id)}`, { method: 'PATCH', body: JSON.stringify(body) });
+      updatedCount++;
+    } else {
+      const body = {
+        user_id: SUPABASE_USER_ID,
+        name: cleanName,
+        category: item.category || inferPantryCategory(cleanName),
+        status: 'In Stock',
+        expiry: item.expiry || null,
+        notes: ''
+      };
+      await sbFetch('pantry_items', { method: 'POST', body: JSON.stringify(body) });
+      createdCount++;
+    }
+  }
+  return { updatedCount, createdCount };
+}
 
-      function loadCachedData() {
-        try {
-          state.meals = JSON.parse(localStorage.getItem(LS_KEYS.cachedMeals) || '[]');
-          state.pantry = JSON.parse(localStorage.getItem(LS_KEYS.cachedPantry) || '[]');
-        } catch (_) {}
-        loadDomains();
-      }
+async function handleQuickManualPantryAdd() {
+  const raw = document.getElementById('manualPantryInput').value.trim();
+  if (!raw) {
+    showToast('Type at least one item name first (e.g. "fairlife milk").', true);
+    document.getElementById('manualPantryInput').focus();
+    return;
+  }
+  const selectedCat = document.getElementById('manualPantryCategory').value;
+  const names = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+  if (!names.length) return;
+  const btn = document.getElementById('btnQuickAddPantry');
+  btn.disabled = true;
+  btn.textContent = '⏳ Saving...';
+  try {
+    const itemsPayload = names.map(name => ({
+      name,
+      category: selectedCat === 'AUTO' ? inferPantryCategory(name) : selectedCat
+    }));
+    const { updatedCount, createdCount } = await upsertPantryItemsList(itemsPayload);
+    document.getElementById('manualPantryInput').value = '';
+    await syncFromAirtable(true);
+    showToast(`Pantry updated! (${updatedCount} restocked, ${createdCount} added)`);
+  } catch (err) {
+    showToast(`Pantry add error: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '+ Add to Pantry';
+  }
+}
 
-      async function createMealRecord(payload) {
-        const token = cleanToken(state.airtablePat);
-        if (!token) throw new Error('Missing Airtable PAT');
-        const fields = {
-          'Name': payload.name,
-          'Meal Type': payload.mealType || ['Dinner']
-        };
-        if (payload.datePlanned) fields['Date Planned'] = payload.datePlanned;
-        if (payload.sourceUrl) fields['Source URL'] = payload.sourceUrl;
-        if (payload.recipe) fields['Recipe'] = payload.recipe;
-        if (payload.notes) fields['Meal Notes'] = payload.notes;
+async function togglePantryItemStatus(item, btnEl) {
+  const isCurrentlyOut = /out/i.test(item.status || '');
+  const nextStatus = isCurrentlyOut ? 'In Stock' : 'Out of Stock';
+  if (btnEl) btnEl.disabled = true;
+  try {
+    await sbFetch(`pantry_items?id=eq.${encodeURIComponent(item.id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextStatus })
+    });
+    item.status = nextStatus;
+    localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
+    renderPantry();
+    showToast(`Marked "${item.name}" as ${nextStatus}`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
 
-        const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_MEALS}`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ typecast: true, records: [{ fields }] })
-        });
-        if (!res.ok) throw new Error(`Airtable create failed (${res.status})`);
-        return await res.json();
-      }
-
-      async function updateMealSchedule(recordId, newDate, slotType = null) {
-        const token = cleanToken(state.airtablePat);
-        if (!token) throw new Error('Missing Airtable PAT');
-        const fields = { 'Date Planned': newDate || null };
-        if (slotType) fields['Meal Type'] = [slotType];
-        const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_MEALS}`, {
-          method: 'PATCH',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            typecast: true,
-            records: [{ id: recordId, fields }]
-          })
-        });
-        if (!res.ok) throw new Error(`Airtable update failed (${res.status})`);
-      }
-
-      async function upsertPantryItemsList(itemsArray) {
-        const token = cleanToken(state.airtablePat);
-        if (!token) throw new Error('Add your Airtable PAT in ⚙️ Keys first.');
-
-        const today = localIsoDate();
-        const toUpdate = [];
-        const toCreate = [];
-
-        itemsArray.forEach(item => {
-          const cleanName = (item.name || '').trim();
-          if (!cleanName) return;
-          const norm = cleanName.toLowerCase();
-          const match = state.pantry.find(p => {
-            const pn = p.name.toLowerCase();
-            return pn === norm || (norm.length >= 5 && (pn.includes(norm) || norm.includes(pn)));
-          });
-
-          if (match) {
-            toUpdate.push({
-              id: match.id,
-              fields: {
-                'Status': 'In Stock',
-                'Last Updated': today,
-                ...(item.expiry ? { 'Expiry': item.expiry } : {})
-              }
-            });
-          } else {
-            toCreate.push({
-              fields: {
-                'Name': cleanName,
-                'Category': item.category || inferPantryCategory(cleanName),
-                'Status': 'In Stock',
-                'Last Updated': today,
-                ...(item.expiry ? { 'Expiry': item.expiry } : {})
-              }
-            });
-          }
-        });
-
-        for (let i = 0; i < toUpdate.length; i += 10) {
-          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ typecast: true, records: toUpdate.slice(i, i + 10) })
-          });
-          if (!res.ok) throw new Error(`Pantry update failed (${res.status})`);
-        }
-
-        for (let i = 0; i < toCreate.length; i += 10) {
-          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ typecast: true, records: toCreate.slice(i, i + 10) })
-          });
-          if (!res.ok) throw new Error(`Pantry create failed (${res.status})`);
-        }
-
-        return { updatedCount: toUpdate.length, createdCount: toCreate.length };
-      }
-
-      async function handleQuickManualPantryAdd() {
-        const raw = document.getElementById('manualPantryInput').value.trim();
-        if (!raw) {
-          showToast('Type at least one item name first (e.g. "fairlife milk").', true);
-          document.getElementById('manualPantryInput').focus();
-          return;
-        }
-
-        const selectedCat = document.getElementById('manualPantryCategory').value;
-        const names = raw
-          .split(/[\n,]+/)
-          .map(s => s.trim())
-          .filter(Boolean);
-
-        if (!names.length) return;
-
-        const btn = document.getElementById('btnQuickAddPantry');
-        btn.disabled = true;
-        btn.textContent = '⏳ Saving...';
-
-        try {
-          const itemsPayload = names.map(name => ({
-            name,
-            category: selectedCat === 'AUTO' ? inferPantryCategory(name) : selectedCat
-          }));
-
-          const { updatedCount, createdCount } = await upsertPantryItemsList(itemsPayload);
-          document.getElementById('manualPantryInput').value = '';
-          await syncFromAirtable(true);
-          showToast(`Pantry updated! (${updatedCount} restocked, ${createdCount} added)`);
-        } catch (err) {
-          showToast(`Pantry add error: ${err.message}`, true);
-        } finally {
-          btn.disabled = false;
-          btn.textContent = '+ Add to Pantry';
-        }
-      }
-
-      async function togglePantryItemStatus(item, btnEl) {
-        const token = cleanToken(state.airtablePat);
-        if (!token) return showToast('Add your Airtable PAT in ⚙️ Keys first.', true);
-        const isCurrentlyOut = /out/i.test(item.status || '');
-        const nextStatus = isCurrentlyOut ? 'In Stock' : 'Out of Stock';
-        if (btnEl) btnEl.disabled = true;
-
-        try {
-          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}`, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              typecast: true,
-              records: [{
-                id: item.id,
-                fields: {
-                  'Status': nextStatus,
-                  'Last Updated': localIsoDate()
-                }
-              }]
-            })
-          });
-          if (!res.ok) throw new Error(`Airtable update failed (${res.status})`);
-          item.status = nextStatus;
-          localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
-          renderPantry();
-          showToast(`Marked "${item.name}" as ${nextStatus}`);
-        } catch (err) {
-          showToast(err.message, true);
-        } finally {
-          if (btnEl) btnEl.disabled = false;
-        }
-      }
-
-      async function deletePantryItem(item, btnEl) {
-        const token = cleanToken(state.airtablePat);
-        if (!token) return showToast('Add your Airtable PAT in ⚙️ Keys first.', true);
-        if (btnEl) btnEl.disabled = true;
-
-        try {
-          const res = await fetch(`https://api.airtable.com/v0/${AIRTABLE_BASE}/${TABLE_PANTRY}/${encodeURIComponent(item.id)}`, {
-            method: 'DELETE',
-            headers: {
-              Authorization: `Bearer ${token}`
-            }
-          });
-          if (!res.ok) throw new Error(`Airtable delete failed (${res.status})`);
-          state.pantry = state.pantry.filter(p => p.id !== item.id);
-          localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
-          renderPantry();
-          showToast(`Deleted "${item.name}" from Airtable Pantry`);
-        } catch (err) {
-          showToast(err.message, true);
-        } finally {
-          if (btnEl) btnEl.disabled = false;
-        }
-      }
-
+async function deletePantryItem(item, btnEl) {
+  if (btnEl) btnEl.disabled = true;
+  try {
+    await sbFetch(`pantry_items?id=eq.${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+    state.pantry = state.pantry.filter(p => p.id !== item.id);
+    localStorage.setItem(LS_KEYS.cachedPantry, JSON.stringify(state.pantry));
+    renderPantry();
+    showToast(`Deleted "${item.name}" from Supabase Pantry`);
+  } catch (err) {
+    showToast(err.message, true);
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
       async function callGemini({ prompt, imageBase64, imageMime, jsonMode = true, temperature = 0.35 }) {
         const gKey = cleanToken(state.geminiKey);
         if (!gKey) throw new Error('Add your Gemini API Key in ⚙️ Keys first.');
