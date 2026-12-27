@@ -2029,8 +2029,9 @@ Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic ${
         const dateVal = document.getElementById('importDateInput').value;
         const typeVal = document.getElementById('importMealTypeSelect').value || 'Dinner';
 
-        if (!urlVal && !textVal && !state.pendingImportImageB64) {
-          showToast('Paste an approved recipe URL, recipe text, or upload a photo.', true);
+        if (!textVal && !state.pendingImportImageB64) {
+          showToast('Paste the recipe description/ingredients or upload a photo — Gemini cannot read URLs directly.', true);
+          document.getElementById('importTextInput').focus();
           return;
         }
         if (urlVal && !isUrlApproved(urlVal)) {
