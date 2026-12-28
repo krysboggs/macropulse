@@ -144,8 +144,6 @@
         <button id="btnNextDay" class="btn-sm" style="border:none; background:transparent;">▶</button>
       </div>
       <div class="header-actions">
-        <button id="btnPushNow" class="btn-sm">↑ Push</button>
-        <button id="btnPullNow" class="btn-sm">↻ Pull</button>
         <span class="badge badge-emerald mono" id="syncBadge">● Local</span>
         <button id="btnOpenSettings" class="btn-sm">⚙️</button>
       </div>
@@ -692,11 +690,16 @@
       }
 
       async function sbFetch(path, options = {}) {
+        const { data: { session } } = window.sb
+          ? await window.sb.auth.getSession()
+          : { data: { session: null } };
+        const token = session?.access_token || SUPABASE_KEY;
+      
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
           ...options,
           headers: {
             apikey: SUPABASE_KEY,
-            Authorization: `Bearer ${SUPABASE_KEY}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
             Prefer: 'resolution=merge-duplicates,return=representation',
             ...(options.headers || {})
@@ -1099,8 +1102,6 @@
         document.getElementById('activeDateInput').onchange = (e) => { if (e.target.value) { state.activeDate = e.target.value; renderAll(); } };
         document.getElementById('btnPrevDay').onclick = () => { state.activeDate = addDays(state.activeDate, -1); renderAll(); };
         document.getElementById('btnNextDay').onclick = () => { state.activeDate = addDays(state.activeDate, 1); renderAll(); };
-        document.getElementById('btnPushNow').onclick = () => saveAndSync(state.activeDate);
-        document.getElementById('btnPullNow').onclick = () => pullFromAirtable(false);
         document.getElementById('btnLogFood').onclick = () => logFoodFromInput();
         document.getElementById('btnSnapFood').onclick = () => document.getElementById('cameraInput').click();
         document.getElementById('btnPhotoFood').onclick = () => document.getElementById('photoInput').click();
