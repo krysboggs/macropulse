@@ -990,6 +990,7 @@
 
       function updateSyncBadge(label, variant = 'emerald') {
         const el = document.getElementById('syncStatusBadge');
+        if (!el) return;
         el.textContent = label;
         el.className = `badge badge-${variant} mono`;
       }
