@@ -956,16 +956,8 @@
         lastSuggestedNames: []
       };
 
-      function getTrackerUrlWithKeys() {
-        const latest = discoverCredentialsFromStorage();
-        const at = cleanToken(state.airtablePat || latest.foundPat);
-        const gk = cleanToken(state.geminiKey || latest.foundGemini);
-        const gm = sanitizeModelName(state.geminiModel || latest.foundModel);
-        const params = new URLSearchParams();
-        if (at) params.set('at', at);
-        if (gk) params.set('gk', gk);
-        if (gm) params.set('gm', gm);
-        return `index.html${params.toString() ? `#${params.toString()}` : ''}`;
+       function getTrackerUrlWithKeys() {
+        return 'index.html';
       }
 
       function syncTrackerNavLinks() {
