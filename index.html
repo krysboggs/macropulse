@@ -1068,16 +1068,49 @@
         document.getElementById('valBodyFat').textContent = day.bodyFat ? day.bodyFat.toFixed(1) : '—';
         document.getElementById('valMuscleMass').textContent = day.muscleMass ? day.muscleMass.toFixed(1) : '—';
         document.getElementById('valTdee').textContent = (day.tdee || t.tdee || 2050).toLocaleString();
-        const barsBox = document.getElementById('trendBars'); barsBox.innerHTML = '';
+        const barsBox = document.getElementById('trendBars');
+        const trendSub = document.getElementById('trendSubtitle');
+        barsBox.innerHTML = '';
+        
+        const mode = state.trendMode || 'macros';
+        const modeMeta = {
+          macros: { label: `Protein (g) vs. ${t.protein}g Target`, color: 'var(--blue)', hitColor: 'var(--emerald)' },
+          weight: { label: 'Scale Weight (lb) — 7-Day Trend', color: 'var(--blue)', hitColor: 'var(--blue)' },
+          bodyFat: { label: 'Body Fat (%) — 7-Day Trend', color: 'var(--amber)', hitColor: 'var(--amber)' },
+          muscle: { label: 'Muscle Mass (lb) — 7-Day Trend', color: 'var(--emerald)', hitColor: 'var(--emerald)' }
+        };
+        if (trendSub) trendSub.textContent = modeMeta[mode].label;
+        
+        const days7 = [];
         for (let i = 6; i >= 0; i--) {
-          const dIso = addDays(state.activeDate, -i), dTot = computeDayTotals(getDayObj(dIso));
+          const dIso = addDays(state.activeDate, -i);
+          const dObj = getDayObj(dIso);
+          const dTot = computeDayTotals(dObj);
           const [yy, mm, dd] = dIso.split('-').map(Number);
           const lbl = i === 0 ? 'Today' : new Date(yy, mm - 1, dd).toLocaleDateString('en-US', { weekday: 'short' });
-          const pct = Math.min(100, Math.round((dTot.protein / Math.max(t.protein, 140)) * 100));
-          const col = document.createElement('div'); col.className = 't-col';
-          col.innerHTML = `<div class="t-val">${dTot.protein}</div><div class="t-bar" style="height:${Math.max(4, pct)}%; background:${dTot.protein >= t.protein ? 'var(--emerald)' : 'var(--blue)'};"></div><div class="t-day">${lbl}</div>`;
-          barsBox.appendChild(col);
+          let val = 0;
+          if (mode === 'macros') val = dTot.protein || 0;
+          if (mode === 'weight') val = dObj.scaleWeight || 0;
+          if (mode === 'bodyFat') val = dObj.bodyFat || 0;
+          if (mode === 'muscle') val = dObj.muscleMass || 0;
+          days7.push({ lbl, val });
         }
+        
+        const maxVal = mode === 'macros'
+          ? Math.max(t.protein, 140, ...days7.map(d => d.val))
+          : Math.max(...days7.map(d => d.val), 1);
+        
+        days7.forEach(({ lbl, val }) => {
+          const pct = val > 0 ? Math.min(100, Math.round((val / maxVal) * 100)) : 0;
+          const barColor = mode === 'macros'
+            ? (val >= t.protein ? modeMeta.macros.hitColor : modeMeta.macros.color)
+            : modeMeta[mode].color;
+          const disp = val > 0 ? (mode === 'macros' ? Math.round(val) : val.toFixed(1)) : '—';
+          const col = document.createElement('div');
+          col.className = 't-col';
+          col.innerHTML = `<div class="t-val">${disp}</div><div class="t-bar" style="height:${Math.max(4, pct)}%; background:${val > 0 ? barColor : 'var(--border)'};"></div><div class="t-day">${lbl}</div>`;
+          barsBox.appendChild(col);
+        });
         renderPlannedMealsForDay(day);
         const sGrid = document.getElementById('staplesGrid'); sGrid.innerHTML = '';
         state.staples.forEach(st => {
@@ -1120,6 +1153,23 @@
         document.getElementById('btnSaveStaple').onclick = () => { const name = document.getElementById('newStapleName').value.trim(); if (!name) return; state.staples.push({ name, protein: Number(document.getElementById('newStapleProtein').value) || 0, calories: Number(document.getElementById('newStapleCalories').value) || 0, carbs: Number(document.getElementById('newStapleCarbs').value) || 0, fat: Number(document.getElementById('newStapleFat').value) || 0, fiber: Number(document.getElementById('newStapleFiber').value) || 0 }); persistLocal(); document.getElementById('stapleModal').classList.remove('open'); renderAll(); };
         document.getElementById('btnToggleCheckInHistory').onclick = () => { const p = document.getElementById('pastCheckInsPanel'); p.style.display = p.style.display === 'none' ? 'flex' : 'none'; };
         document.getElementById('btnRunWeeklyReview').onclick = runWeeklyCheckIn;
+        const trendTabs = [
+          ['trendTabMacros', 'macros'],
+          ['trendTabWeight', 'weight'],
+          ['trendTabBodyFat', 'bodyFat'],
+          ['trendTabMuscle', 'muscle']
+        ];
+        trendTabs.forEach(([id, mode]) => {
+          const btn = document.getElementById(id);
+          if (!btn) return;
+          btn.onclick = () => {
+            state.trendMode = mode;
+            trendTabs.forEach(([otherId]) => {
+              document.getElementById(otherId)?.classList.toggle('active', otherId === id);
+            });
+            renderAll();
+          };
+        });
       }
 
       init();
