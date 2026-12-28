@@ -581,11 +581,7 @@
       };
 
       function getPlannerUrlWithKeys() {
-        const params = new URLSearchParams();
-        if (state.airtablePat) params.set('at', state.airtablePat);
-        if (state.geminiKey) params.set('gk', state.geminiKey);
-        if (state.geminiModel) params.set('gm', sanitizeModel(state.geminiModel));
-        return `planner.html${params.toString() ? `#${params.toString()}` : ''}`;
+        return 'planner.html';
       }
       function syncPlannerNavLinks() {
         const href = getPlannerUrlWithKeys();
