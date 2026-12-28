@@ -2363,7 +2363,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
         const today = localIsoDate();
         document.getElementById('genTargetDate').value = today;
         document.getElementById('assignDateInput').value = today;
-        document.getElementById('modelBadge').textContent = state.geminiModel;
         syncTrackerNavLinks();
 
         document.getElementById('btnRefreshAll').onclick = () => syncFromAirtable(false);
@@ -2402,7 +2401,6 @@ Group the remaining needed ingredients by aisle. Return ONLY valid JSON:
           setSharedValue(LS_KEYS.airtablePat, state.airtablePat);
 
           syncTrackerNavLinks();
-          document.getElementById('modelBadge').textContent = state.geminiModel;
           document.getElementById('settingsModal').classList.remove('open');
           syncFromAirtable(false);
         };
