@@ -794,33 +794,37 @@
       }
 
       async function callGemini({ prompt, imageBase64, imageMime }) {
-  const EDGE_FN_URL = 'https://ymudypmriksfsbugiewn.supabase.co/functions/v1/gemini-proxy';
-  const candidates = [sanitizeModel(state.geminiModel), 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
-    .filter((v, i, a) => v && a.indexOf(v) === i);
-
-  const parts = [{ text: prompt }];
-  if (imageBase64 && imageMime) parts.push({ inlineData: { mimeType: imageMime, data: imageBase64 } });
-
-  const generationConfig = { temperature: 0.25, responseMimeType: 'application/json' };
-  let lastErr = null;
-
-  for (const model of candidates) {
-    try {
-      const res = await fetch(EDGE_FN_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, contents: [{ parts }], generationConfig })
-      });
-      if (!res.ok) throw new Error(`[${model}] HTTP ${res.status}: ${(await res.text()).slice(0, 120)}`);
-      const data = await res.json();
-      const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      if (!txt) throw new Error('Empty Gemini response');
-      document.getElementById('activeModelPill').textContent = model;
-      return txt;
-    } catch (e) { lastErr = e; }
-  }
-  throw lastErr || new Error('Gemini parse error');
-}
+        const EDGE_FN_URL = 'https://ymudypmriksfsbugiewn.supabase.co/functions/v1/gemini-proxy';
+        const candidates = [sanitizeModel(state.geminiModel), 'gemini-3.5-flash-lite', 'gemini-4-hydrogen']
+          .filter((v, i, a) => v && a.indexOf(v) === i);
+      
+        const parts = [{ text: prompt }];
+        if (imageBase64 && imageMime) parts.push({ inlineData: { mimeType: imageMime, data: imageBase64 } });
+      
+        const generationConfig = { temperature: 0.25, responseMimeType: 'application/json' };
+        let lastErr = null;
+      
+        for (const model of candidates) {
+          try {
+            const res = await fetch(EDGE_FN_URL, {
+              method: 'POST',
+              headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${SUPABASE_KEY}`,
+              'apikey': SUPABASE_KEY
+            },
+              body: JSON.stringify({ model, contents: [{ parts }], generationConfig })
+            });
+            if (!res.ok) throw new Error(`[${model}] HTTP ${res.status}: ${(await res.text()).slice(0, 120)}`);
+            const data = await res.json();
+            const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (!txt) throw new Error('Empty Gemini response');
+            document.getElementById('activeModelPill').textContent = model;
+            return txt;
+          } catch (e) { lastErr = e; }
+        }
+        throw lastErr || new Error('Gemini parse error');
+      }
 
       async function parseWithingsScreenshot(file) {
         if (!file) return;
