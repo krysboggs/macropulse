@@ -2021,17 +2021,29 @@ Return ONLY valid JSON with an array "meals" containing 3 distinct, realistic ${
       }
 
       async function importApprovedRecipe() {
-        const urlVal = document.getElementById('importUrlInput').value.trim();
-        const textVal = document.getElementById('importTextInput').value.trim();
+      const urlVal = document.getElementById('importUrlInput').value.trim();
+        let textVal = document.getElementById('importTextInput').value.trim();
         const dateVal = document.getElementById('importDateInput').value;
         const typeVal = document.getElementById('importMealTypeSelect').value || 'Dinner';
-
-        if (!textVal && !state.pendingImportImageB64) {
-          showToast('Paste the recipe description/ingredients or upload a photo — Gemini cannot read URLs directly.', true);
-          document.getElementById('importTextInput').focus();
-          return;
+      
+        if (urlVal && !textVal && !state.pendingImportImageB64) {
+          const fetchRes = await fetch(`${SUPABASE_URL}/functions/v1/gemini-proxy`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${SUPABASE_KEY}`,
+              'apikey': SUPABASE_KEY
+            },
+            body: JSON.stringify({ action: 'fetch_url', url: urlVal })
+          });
+          const fetchData = await fetchRes.json();
+          if (!fetchData.ok || !fetchData.text) {
+            throw new Error(fetchData.error || 'Could not read recipe URL.');
+          }
+          textVal = fetchData.text;
         }
-        if (urlVal && !isUrlApproved(urlVal)) {
+
+        if (urlVal && !isUrlApproved(urlVal)) {          
           const dom = extractDomain(urlVal);
           showToast(`"${dom}" is not in your Approved Websites list yet. Approve the domain first!`, true);
           return;
