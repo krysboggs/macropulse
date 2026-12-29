@@ -1185,6 +1185,9 @@
       init();
       renderAll();
       pullFromAirtable(true);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') pullFromAirtable(true);
+      });
     })();
   </script>
 </body>
