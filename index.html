@@ -726,7 +726,8 @@
             fiber: Math.round(totals.fiber),
             tdee: Math.round(day.tdee || state.targets.tdee || 2050),
             scale_weight: (typeof day.scaleWeight === 'number' && day.scaleWeight > 0) ? day.scaleWeight : null,
-            trend_weight: (typeof day.trendWeight === 'number' && day.trendWeight > 0) ? day.trendWeight : null
+            trend_weight: (typeof day.trendWeight === 'number' && day.trendWeight > 0) ? day.trendWeight : null,
+            items: day.items || [],
           };
 
           const upserted = await sbFetch('daily_logs?on_conflict=user_id,log_date', {
