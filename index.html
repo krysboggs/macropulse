@@ -865,9 +865,13 @@
 
       async function logFoodFromInput(imageBase64 = null, imageMime = null) {
         const text = document.getElementById('foodInput').value.trim();
-        if (!text && !imageBase64) { showToast('Type what you ate or attach a food/label photo.', true); return; }
+        if (!text && !imageBase64) {
+          showToast('Type what you ate or attach a food/label photo.', true);
+          return;
+        }
         const btn = document.getElementById('btnLogFood');
-        btn.disabled = true; btn.textContent = '⏳ Parsing...';
+        btn.disabled = true;
+        btn.textContent = '⏳ Parsing...';
         try {
           const { mealGroup, mealTime } = resolveSelectedMealMeta();
           const raw = await callGemini({
@@ -875,14 +879,44 @@
             imageBase64,
             imageMime
           });
-          const newItems = Array.isArray(JSON.parse(raw).items) ? JSON.parse(raw).items : [];
-          if (!newItems.length) throw new Error('Could not detect any food items.');
+      
+          const cleaned = String(raw || '')
+            .replace(/^```(?:json)?\s*/i, '')
+            .replace(/\s*```$/i, '')
+            .trim();
+      
+          let parsed;
+          try {
+            parsed = JSON.parse(cleaned);
+          } catch (parseErr) {
+            throw new Error(`Invalid JSON from Gemini: ${cleaned.slice(0, 120)}`);
+          }
+      
+          const rawItems = Array.isArray(parsed)
+            ? parsed
+            : Array.isArray(parsed?.items)
+              ? parsed.items
+              : Array.isArray(parsed?.foods)
+                ? parsed.foods
+                : [];
+      
+          const newItems = rawItems.filter(it => it && (it.name || it.calories || it.protein));
+          if (!newItems.length) {
+            throw new Error(`Could not detect any food items (${cleaned.slice(0, 120)})`);
+          }
+      
           const day = getDayObj(state.activeDate);
           newItems.forEach(it => day.items.push({
-            name: it.name || 'Food Item', mealGroup, mealTime,
-            protein: Math.round(Number(it.protein) || 0), calories: Math.round(Number(it.calories) || 0),
-            carbs: Math.round(Number(it.carbs) || 0), fat: Math.round(Number(it.fat) || 0), fiber: Math.round(Number(it.fiber) || 0)
+            name: it.name || 'Food Item',
+            mealGroup,
+            mealTime,
+            protein: Math.round(Number(it.protein) || 0),
+            calories: Math.round(Number(it.calories) || 0),
+            carbs: Math.round(Number(it.carbs) || 0),
+            fat: Math.round(Number(it.fat) || 0),
+            fiber: Math.round(Number(it.fiber) || 0)
           }));
+      
           document.getElementById('foodInput').value = '';
           document.getElementById('logMealTimeInput').value = currentTimeHHMM();
           await saveAndSync(state.activeDate);
@@ -890,7 +924,8 @@
         } catch (err) {
           showToast(`Parse error: ${err.message}`, true);
         } finally {
-          btn.disabled = false; btn.textContent = 'Log Food +';
+          btn.disabled = false;
+          btn.textContent = 'Log Food +';
         }
       }
 
