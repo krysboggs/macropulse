@@ -761,7 +761,18 @@
             if (typeof r.scale_weight === 'number') existing.scaleWeight = r.scale_weight;
             if (typeof r.trend_weight === 'number') existing.trendWeight = r.trend_weight;
             if (typeof r.tdee === 'number') existing.tdee = r.tdee;
-            if (!existing.items?.length && ((r.calories || 0) > 0 || (r.protein || 0) > 0)) {
+            if (Array.isArray(r.items) && r.items.length) {
+              existing.items = r.items.map(it => ({
+                name: it.name || 'Food Item',
+                mealGroup: it.mealGroup || (it.meal ? `📝 ${it.meal}` : '📝 Logged Day'),
+                mealTime: it.mealTime || it.time || '',
+                calories: Number(it.calories) || 0,
+                protein: Number(it.protein) || 0,
+                carbs: Number(it.carbs) || 0,
+                fat: Number(it.fat) || 0,
+                fiber: Number(it.fiber) || 0
+              }));
+            } else if (!existing.items?.length && ((r.calories || 0) > 0 || (r.protein || 0) > 0)) {
               existing.items = [{
                 name: 'Supabase Logged Day',
                 mealGroup: '📝 Logged Day',
